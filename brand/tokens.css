@@ -1,0 +1,54 @@
+/* Suraluna colour roles. Light is the default; dark follows the system, or set data-theme on <html>. */
+:root {
+  color-scheme: light;
+  --sl-background: #FFF5EA;
+  --sl-surface: #FFFFFF;
+  --sl-text: #3B231C;
+  --sl-text-soft: #715A52;
+  --sl-line: #E8D9CC;
+  --sl-field-line: #9A7F74;
+  --sl-button: #A63F2B;
+  --sl-button-text: #FFF5EA;
+  --sl-button2: #FFFFFF;
+  --sl-button2-text: #A63F2B;
+  --sl-link: #A63F2B;
+  --sl-success: #35624E;
+  --sl-warning: #80520A;
+  --sl-error: #A3123F;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --sl-background: #2A1712;
+    --sl-surface: #3A231C;
+    --sl-text: #FFF5EA;
+    --sl-text-soft: #CBB8AF;
+    --sl-line: #5A3D33;
+    --sl-field-line: #9A7F74;
+    --sl-button: #F2B33D;
+    --sl-button-text: #2A1712;
+    --sl-button2: #3A231C;
+    --sl-button2-text: #F2B33D;
+    --sl-link: #F2B33D;
+    --sl-success: #8FC7A9;
+    --sl-warning: #F6CE7A;
+    --sl-error: #FF9DB0;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --sl-background: #2A1712;
+  --sl-surface: #3A231C;
+  --sl-text: #FFF5EA;
+  --sl-text-soft: #CBB8AF;
+  --sl-line: #5A3D33;
+  --sl-field-line: #9A7F74;
+  --sl-button: #F2B33D;
+  --sl-button-text: #2A1712;
+  --sl-button2: #3A231C;
+  --sl-button2-text: #F2B33D;
+  --sl-link: #F2B33D;
+  --sl-success: #8FC7A9;
+  --sl-warning: #F6CE7A;
+  --sl-error: #FF9DB0;
+}
