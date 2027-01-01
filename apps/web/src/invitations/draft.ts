@@ -1,5 +1,5 @@
 // Typed text is carried to the other language's page in this tab only. The
-// private key is not part of it: it stays after `#`.
+// edit link stays after `#`. An unanswered first save carries its pending key.
 import type { WeddingContent } from "@/invitations/wedding/content";
 
 export type Draft = {
@@ -9,7 +9,7 @@ export type Draft = {
   address: string;
   addressTyped: boolean;
   revision: number;
-  attempt: string;
+  pendingKey?: string;
 };
 
 const KEY = "suraluna.draft";
@@ -24,14 +24,21 @@ export function keepDraft(draft: Draft): boolean {
   }
 }
 
-/** The draft kept for this invitation, removed as it is read. */
-export function takeDraft(code: string): Draft | null {
+/** Read the draft without consuming it. Loading the invitation can fail. */
+export function readDraft(code: string): Draft | null {
   try {
     const kept = sessionStorage.getItem(KEY);
-    sessionStorage.removeItem(KEY);
     const draft: Draft | null = kept ? JSON.parse(kept) : null;
     return draft?.code === code ? draft : null;
   } catch {
     return null;
+  }
+}
+
+export function clearDraft(code: string) {
+  try {
+    if (readDraft(code)) sessionStorage.removeItem(KEY);
+  } catch {
+    // The text is already back in the form.
   }
 }

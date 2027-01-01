@@ -21,34 +21,61 @@ export type Answer = {
   fields?: Errors;
   suggestion?: string | null;
   code?: string;
-  key?: string;
   revision?: number;
   address?: string;
+  end_date?: string | null;
+  matches?: boolean;
 };
 
-// The key travels only in this header, never in an address or a log.
-const auth = (link: PrivateLink) => ({ Authorization: `Bearer ${link}` });
+// The key travels only in this header, never in an HTTP address or log.
+const auth = (value: string) => ({ Authorization: `Bearer ${value}` });
 
-export function newAttempt(): string {
+export function newEditKey(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
     byte.toString(16).padStart(2, "0"),
   ).join("");
 }
 
 /** Throws when the request or the answer is lost. */
-export async function saveInvitation(
-  body: object,
-  link: PrivateLink | null,
+async function sendSave(
+  method: "POST" | "PUT",
+  body: SaveContent & { revision?: number },
+  credential: string,
 ): Promise<Answer> {
   const response = await fetch("/api/invitations", {
-    method: link ? "PUT" : "POST",
+    method,
     headers: {
       "Content-Type": "application/json",
-      ...(link && auth(link)),
+      ...auth(credential),
     },
     body: JSON.stringify(body),
   });
   return { ...(await response.json()), status: response.status };
+}
+
+type SaveContent = { address: string; content: WeddingContent };
+
+export function saveInvitation(
+  body: SaveContent & { revision: number },
+  link: PrivateLink,
+): Promise<Answer> {
+  return sendSave("PUT", body, link);
+}
+
+export async function firstSave(
+  body: SaveContent,
+  key: string,
+  received: (link: PrivateLink, answer: Answer, revision: number) => void,
+): Promise<Answer> {
+  const answer = await sendSave("POST", body, key);
+  if (answer.status !== 200 && answer.status !== 201) return answer;
+  const link = `${answer.code}.${key}`;
+  // The unsaved text started at the first revision. Any changes from another
+  // tab after that must go through the normal conflict flow.
+  const needsUpdate = answer.matches === false;
+  const revision = needsUpdate ? 0 : answer.revision!;
+  received(link, answer, revision);
+  return needsUpdate ? saveInvitation({ ...body, revision }, link) : answer;
 }
 
 export async function readInvitation(

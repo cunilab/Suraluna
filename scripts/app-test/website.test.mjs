@@ -1,7 +1,11 @@
 // The website in both languages, and what the switch between them carries.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { keepDraft, takeDraft } from "../../apps/web/src/invitations/draft.ts";
+import {
+  clearDraft,
+  keepDraft,
+  readDraft,
+} from "../../apps/web/src/invitations/draft.ts";
 import { pathFor } from "../../apps/web/src/site/language.ts";
 import { checkHeaders } from "./responses.mjs";
 import { startApp } from "./start-app.mjs";
@@ -21,7 +25,7 @@ test("the switch leads to the same page", () => {
   assert.equal(pathFor("/enam", "id"), "/enam");
 });
 
-test("typed text is carried once, to the same invitation only", () => {
+test("typed text stays available after a failed load until it is restored", () => {
   const store = new Map();
   globalThis.sessionStorage = {
     setItem: (key, value) => store.set(key, value),
@@ -30,11 +34,12 @@ test("typed text is carried once, to the same invitation only", () => {
   };
   const draft = { code: "A", address: "raka-nadia", revision: 2 };
   assert.ok(keepDraft(draft));
-  assert.deepEqual(takeDraft("A"), draft);
-  assert.equal(takeDraft("A"), null);
-  keepDraft(draft);
-  assert.equal(takeDraft("B"), null);
-  assert.equal(takeDraft("A"), null);
+  assert.deepEqual(readDraft("A"), draft);
+  assert.equal(readDraft("B"), null);
+  clearDraft("B");
+  assert.deepEqual(readDraft("A"), draft);
+  clearDraft("A");
+  assert.equal(readDraft("A"), null);
   globalThis.sessionStorage = undefined;
   // Without storage the browser must still warn before leaving.
   assert.equal(keepDraft(draft), false);

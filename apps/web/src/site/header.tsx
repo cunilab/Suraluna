@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { pathFor } from "@/site/language";
 import { useLanguage } from "@/site/language-context";
 import { LanguageSwitch } from "@/site/language-switch";
@@ -11,7 +10,7 @@ export function Header() {
   const t = useSiteMessages();
   return (
     <header className="flex items-center justify-between gap-3 border-b border-border py-7 sm:py-9">
-      <Link href={pathFor("/", language)} prefetch={false}>
+      <a href={pathFor("/", language)}>
         <picture>
           <source
             media="(prefers-color-scheme: dark)"
@@ -24,7 +23,7 @@ export function Header() {
             height="35"
           />
         </picture>
-      </Link>
+      </a>
       <LanguageSwitch />
     </header>
   );

@@ -34,7 +34,7 @@ pub async fn update(
             date(days.cutoff),
         ])?;
     let results = db
-        .batch(vec![free_address(db, saved.address, days)?, update])
+        .batch(vec![free_address(db, saved.address, days, None)?, update])
         .await?;
     Ok(changes(second(&results)?)? == 1)
 }

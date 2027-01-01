@@ -31,4 +31,4 @@ export function wedding(change = () => {}) {
 }
 
 /** What a browser sends so that a first save can be repeated. */
-export const attempt = () => randomBytes(16).toString("hex");
+export const editKey = () => randomBytes(16).toString("hex");

@@ -12,12 +12,18 @@ pub(super) fn free_address(
     db: &D1Database,
     address: &str,
     days: Days,
+    new_key_hash: Option<&str>,
 ) -> Result<D1PreparedStatement> {
     db.prepare(
         "DELETE FROM invitations
-         WHERE address = ?1 AND (end_date <= ?2 OR (end_date IS NULL AND last_changed_on <= ?2))",
+         WHERE address = ?1 AND (end_date <= ?2 OR (end_date IS NULL AND last_changed_on <= ?2))
+           AND NOT EXISTS (SELECT 1 FROM invitations WHERE key_hash = ?3)",
     )
-    .bind(&[string(address), date(days.cutoff)])
+    .bind(&[
+        string(address),
+        date(days.cutoff),
+        new_key_hash.map_or(worker::wasm_bindgen::JsValue::NULL, string),
+    ])
 }
 
 #[derive(Deserialize)]

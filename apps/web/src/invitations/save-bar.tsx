@@ -13,10 +13,18 @@ export function SaveBar({ invitation }: { invitation: InvitationForm }) {
         <Notice tone="error">
           <p>{t.conflict.text}</p>
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={invitation.loadLatest}>
+            <Button
+              variant="secondary"
+              disabled={saving}
+              onClick={invitation.loadLatest}
+            >
               {t.conflict.useLatest}
             </Button>
-            <Button variant="secondary" onClick={invitation.overwrite}>
+            <Button
+              variant="secondary"
+              disabled={saving}
+              onClick={invitation.overwrite}
+            >
               {t.conflict.overwrite}
             </Button>
           </div>

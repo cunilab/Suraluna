@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { createTestHarness } from "wrangler";
 import { jakartaDay } from "./days.mjs";
 import { checkJson } from "./responses.mjs";
-import { attempt, wedding } from "./wedding.mjs";
+import { editKey, wedding } from "./wedding.mjs";
 
 const apiRoot = fileURLToPath(new URL("../../apps/api/", import.meta.url));
 export const codePattern = /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{20}$/;
@@ -58,10 +58,11 @@ export async function startApp(t, { migrate = true } = {}) {
           ? body
           : JSON.stringify(body),
     });
-  const create = (address, content = wedding(), first = attempt()) =>
+  const create = (address, content = wedding(), key = editKey()) =>
     api("/api/invitations", {
       method: "POST",
-      body: { address, attempt: first, content },
+      link: key,
+      body: { address, content },
     });
 
   const app = {
@@ -89,12 +90,13 @@ export async function startApp(t, { migrate = true } = {}) {
     preview: (link) => api("/api/invitations/preview", { link }),
     guest: (path) => fetch(at(`/${path}`), { redirect: "manual" }),
     /** A saved draft with its private link. */
-    async draft(address = `test-${attempt().slice(0, 12)}`, content) {
-      const saved = await checkJson(await create(address, content), 201);
+    async draft(address = `test-${editKey().slice(0, 12)}`, content) {
+      const key = editKey();
+      const saved = await checkJson(await create(address, content, key), 201);
       assert.match(saved.code, codePattern);
-      assert.match(saved.key, /^[0-9a-f]{32}$/);
+      assert.equal(saved.key, undefined);
       assert.equal(saved.revision, 0);
-      return { ...saved, link: `${saved.code}.${saved.key}` };
+      return { ...saved, key, link: `${saved.code}.${key}` };
     },
     pay(code, transaction, options = {}) {
       const { bearer = token, body } = options;

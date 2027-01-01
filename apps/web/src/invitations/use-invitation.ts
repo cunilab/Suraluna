@@ -4,13 +4,19 @@ import { flushSync } from "react-dom";
 import { slug } from "@/invitations/address";
 import {
   codeOf,
-  newAttempt,
+  firstSave,
+  newEditKey,
   readInvitation,
   saveInvitation,
   type Answer,
   type PrivateLink,
 } from "@/invitations/api";
-import { keepDraft, takeDraft, type Draft } from "@/invitations/draft";
+import {
+  clearDraft,
+  keepDraft,
+  readDraft,
+  type Draft,
+} from "@/invitations/draft";
 import type { Errors } from "@/invitations/errors";
 import { useInvitationMessages } from "@/invitations/messages";
 import { check } from "@/invitations/wedding/check";
@@ -40,22 +46,31 @@ export function useInvitation(mode: "new" | "edit") {
   const [conflict, setConflict] = useState(false);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
-  const attempt = useRef("");
-  const carried = useRef<Draft | null>(null);
+  const pendingKey = useRef("");
+  const edits = useRef(0);
 
   function restore(draft: Draft) {
     setContent(draft.content);
     setAddress(draft.address);
     setAddressTyped(draft.addressTyped);
     setRevision(draft.revision);
-    attempt.current = draft.attempt;
+    pendingKey.current = draft.pendingKey ?? "";
     setDirty(true);
+    clearDraft(draft.code);
   }
 
   /** Reads the saved invitation, with what was carried over on top of it. */
-  async function open(from: PrivateLink, draft?: Draft | null) {
+  async function open(
+    from: PrivateLink,
+    draft?: Draft | null,
+    startedAt?: number,
+  ) {
     try {
       const { status, invitation } = await readInvitation(from);
+      if (startedAt !== undefined && edits.current !== startedAt) return;
+      if (startedAt !== undefined && status !== 200) {
+        return setProblem(t.broken);
+      }
       if (status === 404) return setLoad("unknown");
       if (status === 410) return setLoad("closed");
       if (status !== 200) return setLoad("failed");
@@ -69,21 +84,23 @@ export function useInvitation(mode: "new" | "edit") {
       setErrors({});
       setProblem("");
       setConflict(false);
+      setSaved("");
       setDirty(false);
       if (draft) restore(draft);
       setLoad("ready");
     } catch {
-      setLoad("failed");
+      if (startedAt === undefined) setLoad("failed");
+      else setProblem(t.lost);
     }
   }
 
   useEffect(() => {
     async function start() {
       const from = mode === "edit" ? window.location.hash.slice(1) : "";
-      carried.current ??= takeDraft(codeOf(from));
+      const carried = readDraft(codeOf(from));
       if (mode === "new") {
-        if (carried.current) restore(carried.current);
-      } else if (from) await open(from, carried.current);
+        if (carried) restore(carried);
+      } else if (from) await open(from, carried);
       else setLoad("noLink");
     }
     void start();
@@ -107,11 +124,12 @@ export function useInvitation(mode: "new" | "edit") {
         address,
         addressTyped,
         revision,
-        attempt: attempt.current,
+        pendingKey: link ? undefined : pendingKey.current,
       });
     };
     const warn = (event: BeforeUnloadEvent) => {
       if (!kept) event.preventDefault();
+      kept = false;
     };
     window.addEventListener(LANGUAGE_SWITCH, keep);
     window.addEventListener("beforeunload", warn);
@@ -122,6 +140,7 @@ export function useInvitation(mode: "new" | "edit") {
   }, [dirty, link, content, address, addressTyped, revision]);
 
   function change(next: WeddingContent) {
+    edits.current += 1;
     setContent(next);
     setDirty(true);
     setSaved("");
@@ -132,6 +151,7 @@ export function useInvitation(mode: "new" | "edit") {
   }
 
   function changeAddress(next: string) {
+    edits.current += 1;
     setAddress(next);
     setAddressTyped(next !== "");
     setSuggestion("");
@@ -151,7 +171,8 @@ export function useInvitation(mode: "new" | "edit") {
     document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }
 
-  async function save(from = revision) {
+  async function save(overwrite = false) {
+    if (saving) return;
     setProblem("");
     setSaved("");
     setSuggestion("");
@@ -160,35 +181,49 @@ export function useInvitation(mode: "new" | "edit") {
     if (Object.keys(found).length > 0) return showErrors(found);
     setErrors({});
     setSaving(true);
-    attempt.current ||= newAttempt();
+    const startedAt = edits.current;
+    const body = { address, content };
     let answer: Answer;
     try {
-      answer = await saveInvitation(
-        link
-          ? { address, revision: from, content }
-          : { address, attempt: attempt.current, content },
-        link,
-      );
+      if (link) {
+        let from = revision;
+        if (overwrite) {
+          const { status, invitation } = await readInvitation(link);
+          if (status !== 200) return setProblem(t.broken);
+          setEndDate(invitation.end_date);
+          from = invitation.revision;
+        }
+        answer = await saveInvitation({ ...body, revision: from }, link);
+      } else {
+        pendingKey.current ||= newEditKey();
+        answer = await firstSave(
+          body,
+          pendingKey.current,
+          (created, result, from) => {
+            pendingKey.current = "";
+            setLink(created);
+            setRevision(from);
+            setSavedAddress(result.address!);
+            setEndDate(result.end_date ?? null);
+            // A reload opens the invitation instead of an empty form.
+            const path = window.location.pathname.replace(/create$/, "edit");
+            window.history.replaceState(null, "", `${path}#${created}`);
+            document.title = t.editTitle;
+            if (edits.current === startedAt) window.scrollTo({ top: 0 });
+          },
+        );
+      }
     } catch {
-      setSaving(false);
       return setProblem(t.lost);
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
     if (answer.status === 200 || answer.status === 201) {
       setRevision(answer.revision!);
       setSavedAddress(answer.address!);
-      setDirty(false);
-      if (answer.status === 201) {
-        const created = `${answer.code}.${answer.key}`;
-        setLink(created);
-        // So a reload opens this invitation again instead of an empty form.
-        const path = window.location.pathname.replace(/create$/, "edit");
-        window.history.replaceState(null, "", `${path}#${created}`);
-        document.title = t.editTitle;
-        window.scrollTo({ top: 0 });
-        setSaved(t.created);
-      } else {
-        setSaved(t.updated);
+      if (edits.current === startedAt) {
+        setDirty(false);
+        setSaved(link ? t.updated : t.created);
       }
     } else if (answer.status === 422 && answer.fields) {
       showErrors(answer.fields);
@@ -206,15 +241,11 @@ export function useInvitation(mode: "new" | "edit") {
     }
   }
 
-  async function overwrite() {
-    try {
-      const { status, invitation } = await readInvitation(link!);
-      if (status !== 200) return setProblem(t.broken);
-      setEndDate(invitation.end_date);
-      await save(invitation.revision);
-    } catch {
-      setProblem(t.lost);
-    }
+  async function loadLatest() {
+    if (saving || !link) return;
+    setSaving(true);
+    await open(link, null, edits.current);
+    setSaving(false);
   }
 
   return {
@@ -233,11 +264,14 @@ export function useInvitation(mode: "new" | "edit") {
     saving,
     change,
     changeAddress,
-    settleAddress: () => setAddress(slug(address)),
+    settleAddress: () => {
+      const settled = slug(address);
+      if (settled !== address) changeAddress(settled);
+    },
     takeSuggestion,
     save: () => save(),
-    overwrite,
-    loadLatest: () => open(link!),
+    overwrite: () => save(true),
+    loadLatest,
   };
 }
 

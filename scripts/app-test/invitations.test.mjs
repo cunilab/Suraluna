@@ -4,12 +4,13 @@ import { readdir, readFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { slug } from "../../apps/web/src/invitations/address.ts";
+import { firstSave } from "../../apps/web/src/invitations/api.ts";
 import { check } from "../../apps/web/src/invitations/wedding/check.ts";
 import { emptyContent } from "../../apps/web/src/invitations/wedding/content.ts";
 import { daysAfter, jakartaDay, threeMonthsAfter } from "./days.mjs";
 import { checkHtml, checkJson, navigate } from "./responses.mjs";
 import { codePattern, startApp } from "./start-app.mjs";
-import { attempt, wedding, weddingDate, weddingYear } from "./wedding.mjs";
+import { editKey, wedding, weddingDate, weddingYear } from "./wedding.mjs";
 
 const webOut = new URL("../../apps/web/out/", import.meta.url);
 const migrations = new URL("../../crates/store/migrations/", import.meta.url);
@@ -101,7 +102,7 @@ test("a database from step 2 keeps its invitations and payments after the upgrad
       { name: "apply_payment", tbl_name: "payments" },
       { name: "draft_cleanup", tbl_name: "invitations" },
       { name: "invitations_by_address", tbl_name: "invitations" },
-      { name: "invitations_by_attempt", tbl_name: "invitations" },
+      { name: "invitations_by_key", tbl_name: "invitations" },
       { name: "paid_cleanup", tbl_name: "invitations" },
       { name: "payments_by_invitation", tbl_name: "payments" },
     ],
@@ -295,14 +296,7 @@ test("invitations", async (t) => {
         await db.prepare("SELECT * FROM invitations").all(),
         await db.prepare("SELECT * FROM payments").all(),
       ]);
-      for (const text of [
-        "Raka",
-        "Nadya",
-        "Kirana",
-        "raka",
-        stored.key_hash,
-        stored.attempt_hash,
-      ]) {
+      for (const text of ["Raka", "Nadya", "Kirana", "raka", stored.key_hash]) {
         assert.ok(!everything.includes(text), text);
       }
       assert.equal((await receipt("life-1")).invitation_code, page.code);
@@ -368,11 +362,15 @@ test("invitations", async (t) => {
   await t.test("reads strict JSON only, with a size limit", async () => {
     const good = JSON.stringify({
       address: "strict-body",
-      attempt: attempt(),
       content: wedding(),
     });
     const send = (body, headers) =>
-      api("/api/invitations", { method: "POST", body, headers });
+      api("/api/invitations", {
+        method: "POST",
+        link: editKey(),
+        body,
+        headers,
+      });
     for (const body of [
       "",
       "null",
@@ -387,13 +385,21 @@ test("invitations", async (t) => {
         /"bride":\{[^}]*\}/,
         '"bride":["Nadia","Nadia Kirana Putri",""]',
       ),
-      good.replace(/"attempt":"\w+"/, '"attempt":"pendek"'),
       good.replace('"language":"id"', '"language":"fr"'),
     ]) {
       assert.deepEqual(
         await checkJson(await send(body), 400),
         { error: "invalid_json" },
         body.slice(0, 80),
+      );
+    }
+    for (const link of [undefined, "short", "A".repeat(32)]) {
+      assert.deepEqual(
+        await checkJson(
+          await api("/api/invitations", { method: "POST", body: good, link }),
+          400,
+        ),
+        { error: "invalid_edit_key" },
       );
     }
     assert.deepEqual(
@@ -499,30 +505,101 @@ test("invitations", async (t) => {
     assert.equal(count, 1);
   });
 
-  await t.test("repeats a first save whose answer was lost", async () => {
-    const once = attempt();
-    const first = await checkJson(
-      await create("repeated", wedding(), once),
-      201,
-    );
-    const changed = wedding((c) => (c.groom.call = "Rakha"));
-    const second = await checkJson(
-      await create("repeated", changed, once),
-      201,
-    );
-    assert.equal(second.code, first.code);
-    assert.notEqual(second.key, first.key);
-    assert.equal(second.revision, 1);
-    assert.deepEqual(
-      await checkJson(await read(`${first.code}.${first.key}`), 404),
-      notFound,
-    );
-    const saved = await checkJson(
-      await read(`${second.code}.${second.key}`),
-      200,
-    );
-    assert.equal(saved.content.groom.call, "Rakha");
-  });
+  await t.test(
+    "the browser recovers a lost first answer with the same or changed text",
+    async (t) => {
+      for (const changed of [false, true]) {
+        const key = editKey();
+        const address = changed ? "lost-changed" : "lost-same";
+        const body = { address, content: wedding() };
+        const request = globalThis.fetch;
+        const calls = [];
+        const fetch = t.mock.method(
+          globalThis,
+          "fetch",
+          async (path, options) => {
+            if (path !== "/api/invitations") return request(path, options);
+            calls.push(options.method);
+            const response = await request(at(path), options);
+            if (calls.length === 1) {
+              await checkJson(response, 201);
+              throw new Error("Lost response");
+            }
+            return response;
+          },
+        );
+        let link;
+        const received = (value) => {
+          link = value;
+        };
+        try {
+          await assert.rejects(firstSave(body, key, received), /Lost response/);
+          assert.equal(link, undefined);
+          if (changed) body.content.groom.call = "Rakha";
+          const answer = await firstSave(body, key, received);
+          assert.equal(answer.status, 200);
+          assert.equal(answer.revision, changed ? 1 : 0);
+          assert.deepEqual(
+            calls,
+            changed ? ["POST", "POST", "PUT"] : ["POST", "POST"],
+          );
+          const saved = await checkJson(await read(link), 200);
+          assert.equal(saved.content.groom.call, body.content.groom.call);
+        } finally {
+          fetch.mock.restore();
+        }
+      }
+    },
+  );
+
+  await t.test(
+    "simultaneous first saves agree and late repeats leave edits and the link intact",
+    async () => {
+      const key = editKey();
+      const responses = await Promise.all([
+        create("same-first-save", wedding(), key),
+        create("same-first-save", wedding(), key),
+      ]);
+      assert.deepEqual(
+        responses.map(({ status }) => status).sort(),
+        [200, 201],
+      );
+      const [first, second] = await Promise.all(responses.map((r) => r.json()));
+      assert.equal(first.code, second.code);
+      assert.equal(first.revision, 0);
+      assert.equal(second.revision, 0);
+      const link = `${first.code}.${key}`;
+      const changed = wedding((c) => (c.groom.call = "Rakha"));
+      await checkJson(await save(link, 0, "renamed-first-save", changed), 200);
+      await setChanged(first.code, daysAfter(today, -3));
+      const before = await row(first.code);
+      const late = await checkJson(
+        await create("same-first-save", wedding(), key),
+        200,
+      );
+      assert.equal(late.revision, 1);
+      assert.equal(late.address, "renamed-first-save");
+      assert.equal(late.matches, false);
+      assert.deepEqual(await row(first.code), before);
+      const published = await checkJson(
+        await pay(first.code, "replayed-first-save"),
+        200,
+      );
+      const after = await checkJson(
+        await create("same-first-save", wedding(), key),
+        200,
+      );
+      assert.deepEqual(after, { ...late, end_date: published.end_date });
+      assert.equal(
+        (await checkJson(await read(link), 200)).content.groom.call,
+        "Rakha",
+      );
+      assert.deepEqual(
+        await checkJson(await save(link, 0, "same-first-save"), 409),
+        { error: "conflict" },
+      );
+    },
+  );
 
   await t.test("answers a wrong key like an unknown page", async () => {
     const page = await draft("private");
