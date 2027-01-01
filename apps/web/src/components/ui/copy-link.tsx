@@ -7,10 +7,12 @@ export function CopyLink({
   label,
   link,
   button,
+  texts,
 }: {
   label: string;
   link: string;
   button: string;
+  texts: { copied: string; failed: string };
 }) {
   const { result, copy } = useCopy();
   return (
@@ -23,11 +25,11 @@ export function CopyLink({
         className={cn(inputClass, "mb-2")}
       />
       <Button variant="secondary" onClick={() => copy(link)}>
-        {result === "copied" ? "Tersalin" : button}
+        {result === "copied" ? texts.copied : button}
       </Button>
       {result === "failed" && (
         <p role="alert" className="mt-2 text-sm">
-          Tidak bisa menyalin otomatis. Tekan lama tautan di atas, lalu salin.
+          {texts.failed}
         </p>
       )}
     </div>

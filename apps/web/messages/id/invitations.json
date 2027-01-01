@@ -1,0 +1,129 @@
+{
+  "createTitle": "Buat undangan – Suraluna",
+  "editTitle": "Ubah undangan – Suraluna",
+  "heading": {
+    "saved": "Undangan Anda",
+    "create": "Buat undangan",
+    "edit": "Ubah undangan"
+  },
+  "noScript": "Untuk mengisi halaman ini, nyalakan JavaScript di peramban Anda.",
+  "loading": "Memuat halaman…",
+  "retry": "Coba lagi",
+  "createNew": "Buat undangan",
+  "changeContent": "Ubah isi",
+  "unavailable": {
+    "noLink": "Tautan ini tidak lengkap. Buka tautan pribadi yang Anda simpan, persis seperti aslinya.",
+    "unknown": "Tautan ini tidak dikenal. Periksa kembali tautan pribadi Anda. Halaman mungkin sudah dihapus.",
+    "closed": "Halaman ini sudah ditutup, jadi tidak bisa diubah lagi.",
+    "failed": "Halaman tidak bisa dimuat. Periksa koneksi, lalu coba lagi."
+  },
+  "lost": "Koneksi gagal. Isian Anda tetap ada di sini. Coba simpan lagi.",
+  "broken": "Maaf, terjadi kesalahan. Silakan coba lagi.",
+  "checkMarked": "Periksa bagian yang ditandai.",
+  "created": "Halaman tersimpan.",
+  "updated": "Perubahan tersimpan.",
+  "save": {
+    "first": "Simpan halaman",
+    "changes": "Simpan perubahan",
+    "busy": "Menyimpan…"
+  },
+  "conflict": {
+    "text": "Halaman ini sudah diubah di tab atau perangkat lain, jadi isian di tab ini belum disimpan.",
+    "useLatest": "Pakai versi terbaru",
+    "overwrite": "Timpa dengan ini",
+    "note": "“Pakai versi terbaru” mengganti isian di tab ini."
+  },
+  "optional": "(boleh kosong)",
+  "language": {
+    "legend": "Bahasa undangan",
+    "hint": "Untuk teks tetap, tanggal, dan jam di undangan. Tulisan Anda tidak diterjemahkan.",
+    "id": "Bahasa Indonesia",
+    "en": "English"
+  },
+  "wedding": {
+    "groom": {
+      "title": "Mempelai pria",
+      "parentsHint": "Misalnya: Putra pertama dari Bapak … & Ibu …"
+    },
+    "bride": {
+      "title": "Mempelai wanita",
+      "parentsHint": "Misalnya: Putri kedua dari Bapak … & Ibu …"
+    },
+    "person": {
+      "call": "Nama panggilan",
+      "full": "Nama lengkap",
+      "parents": "Orang tua"
+    },
+    "firstEvent": "Acara pertama",
+    "firstEventNote": "Acara ini tampil di sampul dan hitung mundur.",
+    "secondEvent": "Acara kedua",
+    "addSecondEvent": "Tambah acara kedua",
+    "removeSecondEvent": "Hapus acara kedua",
+    "samePlace": "Samakan tempat",
+    "zone": "Zona waktu",
+    "beforeDay": ", sebelum hari pernikahan Anda ({date}).",
+    "event": {
+      "name": "Nama acara",
+      "date": "Tanggal",
+      "start": "Jam mulai",
+      "end": "Jam selesai",
+      "endHint": "Kosong berarti “selesai”. Jam yang lebih awal dari jam mulai berarti keesokan harinya.",
+      "place": "Nama tempat",
+      "placePlaceholder": "Gedung, rumah, atau masjid",
+      "address": "Alamat tempat",
+      "map": "Tautan Google Maps",
+      "mapHint": "Salin dari tombol Bagikan di Google Maps. Tanpa tautan, tamu mendapat pencarian dari nama dan alamat tempat. Paling banyak {max} karakter."
+    },
+    "eventNames": [
+      "Akad Nikah",
+      "Pemberkatan",
+      "Resepsi",
+      "Upacara Adat",
+      "Ngunduh Mantu"
+    ]
+  },
+  "address": {
+    "title": "Alamat halaman",
+    "label": "Nama di alamat",
+    "example": "nama-kalian",
+    "guestsOpen": "Tamu membuka {url}.",
+    "fixed": "Tidak bisa diubah karena tamu sudah memegang tautannya.",
+    "changeable": "Bisa diubah sampai halaman terbit.",
+    "use": "Pakai {address}"
+  },
+  "saved": {
+    "keepTitle": "Simpan tautan ini",
+    "keepText": "Hanya dengan tautan ini halaman bisa diubah. Belum ada login, jadi tautan yang hilang tidak bisa diganti. Jangan bagikan kepada tamu.",
+    "privateLabel": "Tautan pribadi untuk mengubah halaman",
+    "copyPrivate": "Salin tautan",
+    "publishedUntil": "Halaman sudah terbit sampai {date}.",
+    "share": "Bagikan alamat ini kepada tamu.",
+    "guestLabel": "Alamat untuk tamu",
+    "copyGuest": "Salin alamat",
+    "draft": "Halaman ini masih draf dan belum bisa dilihat tamu. Draf yang tidak diubah selama 30 hari akan dihapus.",
+    "laterAddress": "Alamat untuk tamu setelah terbit:"
+  },
+  "preview": {
+    "title": "Pratinjau",
+    "note": "Begini tamu akan melihat halaman yang tersimpan.",
+    "failed": "Pratinjau tidak bisa dimuat.",
+    "reload": "Muat lagi",
+    "frame": "Pratinjau halaman undangan"
+  },
+  "errors": {
+    "required": "Isi bagian ini.",
+    "forbidden_character": "Ada karakter yang tidak bisa dipakai. Ketik ulang bagian ini.",
+    "one_line": "Tulis dalam satu baris.",
+    "too_long": "Paling banyak {max} karakter.",
+    "word_too_long": "Satu kata paling panjang {max} karakter.",
+    "too_many_lines": "Paling banyak {max} baris.",
+    "invalid_date": "Pilih tanggal yang benar.",
+    "invalid_time": "Pilih jam yang benar.",
+    "end_equals_start": "Jam selesai harus berbeda dari jam mulai, atau kosongkan.",
+    "invalid_map_link": "Pakai tautan Google Maps yang diawali https://, atau kosongkan.",
+    "address_format": "Pakai 3 sampai 50 huruf kecil, angka, atau tanda hubung. Awali dan akhiri dengan huruf atau angka.",
+    "address_reserved": "Alamat ini dipakai sistem. Pilih alamat lain.",
+    "address_fixed": "Alamat tidak bisa diubah setelah halaman terbit.",
+    "address_taken": "Alamat ini sudah dipakai. Pilih alamat lain."
+  }
+}

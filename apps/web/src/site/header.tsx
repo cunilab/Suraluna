@@ -1,9 +1,17 @@
+"use client";
+
 import Link from "next/link";
+import { pathFor } from "@/site/language";
+import { useLanguage } from "@/site/language-context";
+import { LanguageSwitch } from "@/site/language-switch";
+import { useSiteMessages } from "@/site/messages";
 
 export function Header() {
+  const language = useLanguage();
+  const t = useSiteMessages();
   return (
-    <header className="flex justify-center border-b border-border py-7 sm:justify-start sm:py-9">
-      <Link href="/" prefetch={false}>
+    <header className="flex items-center justify-between gap-3 border-b border-border py-7 sm:py-9">
+      <Link href={pathFor("/", language)} prefetch={false}>
         <picture>
           <source
             media="(prefers-color-scheme: dark)"
@@ -11,12 +19,13 @@ export function Header() {
           />
           <img
             src="/brand/suraluna-wide-colour-for-light.svg"
-            alt="Suraluna, beranda"
+            alt={t.home.label}
             width="152"
             height="35"
           />
         </picture>
       </Link>
+      <LanguageSwitch />
     </header>
   );
 }

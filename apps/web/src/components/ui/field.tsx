@@ -14,7 +14,8 @@ type Props = {
   onValue: (value: string) => void;
   error?: string;
   hint?: ReactNode;
-  optional?: boolean;
+  /** What to say beside the label of a field that may stay empty. */
+  optional?: string;
   multiline?: boolean;
 } & Omit<ComponentProps<"input">, "name" | "value">;
 
@@ -48,7 +49,7 @@ export function Field({
         {optional && (
           <span className="font-sans font-normal text-muted-foreground">
             {" "}
-            (boleh kosong)
+            {optional}
           </span>
         )}
       </label>

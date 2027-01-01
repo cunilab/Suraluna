@@ -1,13 +1,16 @@
-import type { Content, Errors } from "@/invitations/wedding/rules";
+import type { Errors } from "@/invitations/errors";
+import type { WeddingContent } from "@/invitations/wedding/content";
 
-/** The page code and key after `#` in a private link. */
+/** The invitation code and key after `#` in a private link. */
 export type PrivateLink = string;
 
-export type StoredPage = {
+export const codeOf = (link: PrivateLink) => link.split(".")[0];
+
+export type StoredInvitation = {
   code: string;
   address: string;
   revision: number;
-  content: Content;
+  content: WeddingContent;
   state: "draft" | "online";
   end_date: string | null;
 };
@@ -16,7 +19,6 @@ export type Answer = {
   status: number;
   error?: string;
   fields?: Errors;
-  message?: string;
   suggestion?: string | null;
   code?: string;
   key?: string;
@@ -34,11 +36,11 @@ export function newAttempt(): string {
 }
 
 /** Throws when the request or the answer is lost. */
-export async function savePage(
+export async function saveInvitation(
   body: object,
   link: PrivateLink | null,
 ): Promise<Answer> {
-  const response = await fetch("/api/page", {
+  const response = await fetch("/api/invitations", {
     method: link ? "PUT" : "POST",
     headers: {
       "Content-Type": "application/json",
@@ -49,15 +51,17 @@ export async function savePage(
   return { ...(await response.json()), status: response.status };
 }
 
-export async function readPage(
+export async function readInvitation(
   link: PrivateLink,
-): Promise<{ status: number; page: StoredPage }> {
-  const response = await fetch("/api/page", { headers: auth(link) });
-  return { status: response.status, page: await response.json() };
+): Promise<{ status: number; invitation: StoredInvitation }> {
+  const response = await fetch("/api/invitations", { headers: auth(link) });
+  return { status: response.status, invitation: await response.json() };
 }
 
 export async function readPreview(link: PrivateLink): Promise<string> {
-  const response = await fetch("/api/page/preview", { headers: auth(link) });
+  const response = await fetch("/api/invitations/preview", {
+    headers: auth(link),
+  });
   if (!response.ok) throw new Error("No preview");
   return response.text();
 }

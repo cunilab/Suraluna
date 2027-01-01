@@ -1,8 +1,8 @@
-import type { Metadata } from "next";
-import { Editor } from "@/invitations/editor";
+import { InvitationEditor } from "@/app/_parts/invitation-editor";
+import { invitationMessages } from "@/invitations/messages";
 
-export const metadata: Metadata = { title: "Ubah undangan – Suraluna" };
+export const metadata = { title: invitationMessages.id.editTitle };
 
 export default function Edit() {
-  return <Editor mode="edit" />;
+  return <InvitationEditor mode="edit" />;
 }

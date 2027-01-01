@@ -1,0 +1,20 @@
+{
+  "title": "Suraluna",
+  "description": "Make a wedding invitation page and share its link.",
+  "otherLanguage": "Bahasa Indonesia",
+  "home": {
+    "label": "Suraluna, home",
+    "heading": "What would you like to send today?",
+    "lead": "Make a wedding invitation page, then share its link with your guests.",
+    "create": "Create an invitation"
+  },
+  "notFound": {
+    "heading": "Page not found",
+    "text": "Check your link or go back to the home page.",
+    "home": "Back to the home page"
+  },
+  "copy": {
+    "copied": "Copied",
+    "failed": "Copying did not work. Press and hold the link above, then copy it."
+  }
+}

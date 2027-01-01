@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { Header } from "@/site/header";
 import { buttonClass } from "@/components/ui/button";
+import { pathFor, type Language } from "@/site/language";
+import { siteMessages } from "@/site/messages";
 
-export default function Home() {
+export function Home({ language }: { language: Language }) {
+  const t = siteMessages[language].home;
   return (
     <div className="mx-auto flex min-h-svh w-full max-w-6xl flex-col px-5 sm:px-10">
       <Header />
@@ -26,15 +29,18 @@ export default function Home() {
           </div>
           <div className="md:order-1">
             <h1 className="mx-auto max-w-[17ch] font-heading text-[2.125rem] leading-[1.12] font-bold sm:text-5xl md:mx-0 lg:text-6xl">
-              Mau kirim apa hari ini?
+              {t.heading}
             </h1>
             <p className="mx-auto mt-4 max-w-[33ch] text-base leading-relaxed text-muted-foreground sm:text-lg md:mx-0">
-              Buat halaman undangan pernikahan, lalu bagikan tautannya kepada
-              tamu Anda.
+              {t.lead}
             </p>
             <div className="mt-7">
-              <Link href="/buat" prefetch={false} className={buttonClass}>
-                Buat undangan
+              <Link
+                href={pathFor("/create", language)}
+                prefetch={false}
+                className={buttonClass}
+              >
+                {t.create}
               </Link>
             </div>
           </div>

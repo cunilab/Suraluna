@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { readPreview, type PrivateLink } from "@/invitations/api";
+import { useInvitationMessages } from "@/invitations/messages";
 
 /** The guest page as it was last saved, without any script of its own. */
 export function Preview({
@@ -10,6 +11,7 @@ export function Preview({
   link: PrivateLink;
   revision: number;
 }) {
+  const t = useInvitationMessages().preview;
   const [html, setHtml] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -30,24 +32,22 @@ export function Preview({
   }, [link, revision, attempt]);
 
   return (
-    <section aria-labelledby="judul-pratinjau" className="text-center">
-      <h2 id="judul-pratinjau" className="font-heading text-2xl font-bold">
-        Pratinjau
+    <section aria-labelledby="preview-title" className="text-center">
+      <h2 id="preview-title" className="font-heading text-2xl font-bold">
+        {t.title}
       </h2>
-      <p className="mt-1 mb-4 text-muted-foreground">
-        Begini tamu akan melihat halaman yang tersimpan.
-      </p>
+      <p className="mt-1 mb-4 text-muted-foreground">{t.note}</p>
       {failed && (
         <div role="alert" className="mb-4">
-          <p className="mb-2">Pratinjau tidak bisa dimuat.</p>
+          <p className="mb-2">{t.failed}</p>
           <Button variant="secondary" onClick={() => setAttempt(attempt + 1)}>
-            Muat lagi
+            {t.reload}
           </Button>
         </div>
       )}
       {html && (
         <iframe
-          title="Pratinjau halaman undangan"
+          title={t.frame}
           srcDoc={html}
           sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
           className="mx-auto block h-[75svh] w-full max-w-97.5 rounded-3xl border border-field-line"
