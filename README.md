@@ -39,38 +39,44 @@ Run `pnpm check` for formatting, linting, types and Rust tests. Run
 `pnpm test:app` to build and test the real Worker with an isolated local
 database.
 
-## Local wedding pages
+## Wedding pages
 
-With `pnpm dev` running, make a draft and confirm a payment from a second terminal.
+The couple opens `/buat`, types the facts of the wedding and saves. They get a
+private link (`/ubah#…`) and a page code. The link is the only way to change the
+page, because there is no login; the database keeps only a hash of its key.
+Guests open `/<address>`, a page the Worker makes from
+[`crates/core/templates/taman`](crates/core/templates/taman). A draft, a deleted
+page and an unknown address all give the same 404, and a closed page gives 410.
+
+With `pnpm dev` running, save a page at http://127.0.0.1:8787/buat, then confirm
+a payment from a second terminal:
 
 ```sh
-pnpm draft
 pnpm pay <code> <transaction-number>
 ```
 
-Use the code from `pnpm draft`. Confirm only after you see the Rp149,000 payment in
-GoPay. GoPay shows both a transaction number and an Order ID. Always use the
-transaction number for `pnpm pay`. The command prints the end date. Retrying a
-transaction number for the same page returns its original end date regardless
-of letter case.
+Confirm only after you see the Rp149,000 payment in GoPay. GoPay shows both a
+transaction number and an Order ID. Always use the transaction number. The
+command prints the end date and the page address. Retrying a transaction number
+for the same page returns its original end date regardless of letter case.
 
 The dev command creates `apps/api/.dev.vars` with a random `ADMIN_TOKEN` when the
-file is missing. The commands read the token from that file. Direct admin
+file is missing. The command reads the token from that file. Direct admin
 requests need the token as an `Authorization: Bearer` header. Use a random token
 of 32 to 256 visible ASCII characters.
 
 Confirmation publishes the draft for three calendar months. The page stays
 online through its entire end date in Jakarta time. Renewing an online page
 adds three months to its end date. Renewing a closed page starts three months
-from the confirmation date.
-
-`GET /api/pages/{code}` returns the end date for online pages, 410 for closed
-pages, and 404 for drafts, deleted pages and unknown codes. After 30 full days
-following the end date or last draft change, the page is due for removal.
-When deployed, daily cleanup runs at midnight in Jakarta and keeps payment
-receipts. Wrangler runs cleanup locally only when you trigger it manually.
+from the confirmation date. After 30 full days following the end date or last
+draft change, the page is due for removal. When deployed, daily cleanup runs at
+midnight in Jakarta and keeps payment receipts. Wrangler runs cleanup locally
+only when you trigger it manually.
 
 ## Rights
 
 The Suraluna name, logo, rabbit and drawings are not free to reuse. All rights reserved.
-The fonts Quicksand and Figtree are used under the SIL Open Font License 1.1; the licence texts are in [`brand/fonts`](brand/fonts).
+The fonts Quicksand, Figtree and Cormorant Garamond are used under the SIL Open
+Font License 1.1. The licence texts are in [`brand/fonts`](brand/fonts) and, for
+Cormorant Garamond, in
+[`crates/core/templates/taman`](crates/core/templates/taman/OFL-cormorant-garamond.txt).
