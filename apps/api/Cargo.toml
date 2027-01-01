@@ -7,8 +7,14 @@ edition = "2024"
 crate-type = ["cdylib"]
 
 [dependencies]
+chrono.workspace = true
+futures-util = { version = "0.3", default-features = false }
+serde.workspace = true
 serde_json = "1"
+subtle = { version = "2.6.1", default-features = false }
+suraluna-core = { path = "../../crates/core" }
 suraluna-store = { path = "../../crates/store" }
+web-sys = { version = "0.3", features = ["Crypto", "WorkerGlobalScope"] }
 worker.workspace = true
 
 [package.metadata.wasm-pack.profile.release]

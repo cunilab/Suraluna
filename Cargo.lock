@@ -45,6 +45,7 @@ checksum = "5431821880927e54cba8ee9780c01a498b96e7ae3e8fc9916bdd85c073c1e8cb"
 dependencies = [
  "js-sys",
  "num-traits",
+ "serde",
  "wasm-bindgen",
 ]
 
@@ -480,11 +481,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "subtle"
+version = "2.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
+
+[[package]]
 name = "suraluna-api"
 version = "0.1.0"
 dependencies = [
+ "chrono",
+ "futures-util",
+ "serde",
  "serde_json",
+ "subtle",
+ "suraluna-core",
  "suraluna-store",
+ "web-sys",
  "worker",
 ]
 
@@ -499,6 +512,9 @@ dependencies = [
 name = "suraluna-store"
 version = "0.1.0"
 dependencies = [
+ "chrono",
+ "serde",
+ "suraluna-core",
  "worker",
 ]
 
