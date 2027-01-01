@@ -5,9 +5,11 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use suraluna_core::{PageState, deletion_cutoff, jakarta_day};
 use suraluna_store::Receipt;
+use worker::wasm_bindgen::{JsValue, prelude::wasm_bindgen};
+use worker::worker_sys::{ScheduleContext, ScheduledEvent};
 use worker::{
-    Context, Date, Env, Error, Method, Request, Response, Result, ScheduleContext, ScheduledEvent,
-    console_log, event,
+    Context, Date, Env, Error, Method, Request, Response, Result, console_error, console_log,
+    event, js_sys,
 };
 
 #[derive(Deserialize)]
@@ -24,7 +26,12 @@ struct PaymentInput {
 async fn fetch(request: Request, env: Env, _: Context) -> Result<Response> {
     match route(request, &env).await {
         Ok(response) => Ok(response),
-        Err(_) => api_error(503, "unavailable"),
+        Err(error) => {
+            // Log the variant name only. Error messages may contain request or D1 values.
+            let kind: &'static str = error.into();
+            console_error!("API request failed ({kind})");
+            api_error(503, "unavailable")
+        }
     }
 }
 
@@ -149,16 +156,29 @@ fn receipt_response(code: &str, receipt: Receipt) -> Result<Response> {
     api_response(200, json!({ "end_date": receipt.end_date }))
 }
 
-#[event(scheduled)]
-async fn scheduled(event: ScheduledEvent, env: Env, _: ScheduleContext) {
-    match cleanup(&env, event.schedule() as i64).await {
-        Ok(deleted) => console_log!("{deleted}"),
-        Err(_) => panic!("Page cleanup failed"),
+// workers-rs 0.10's scheduled macro discards the return value. Export the
+// handler directly so the runtime receives a rejected promise on failure.
+#[wasm_bindgen(wasm_bindgen = worker::wasm_bindgen, wasm_bindgen_futures = worker::wasm_bindgen_futures)]
+pub async fn scheduled(
+    event: ScheduledEvent,
+    env: Env,
+    _: ScheduleContext,
+) -> std::result::Result<(), JsValue> {
+    match cleanup(&env, &event).await {
+        Ok(deleted) => {
+            console_log!("{deleted}");
+            Ok(())
+        }
+        Err(_) => {
+            const MESSAGE: &str = "Page cleanup failed";
+            console_error!("{MESSAGE}");
+            Err(js_sys::Error::new(MESSAGE).into())
+        }
     }
 }
 
-async fn cleanup(env: &Env, scheduled_at_ms: i64) -> Result<usize> {
-    let today = day_at(scheduled_at_ms)?;
+async fn cleanup(env: &Env, event: &ScheduledEvent) -> Result<usize> {
+    let today = day_at(event.scheduled_time()? as i64)?;
     let Some(cutoff) = deletion_cutoff(today) else {
         return Ok(0);
     };

@@ -166,16 +166,22 @@ test("the built Suraluna app runs as one local Worker", async (t) => {
   );
 
   await t.test(
-    "returns a generic 503 when D1 cannot answer the health query, and 200 after migration",
+    "reports a failed cleanup while health requests stay available",
     async () => {
       const healthUrl = new URL("/api/health", url);
-      const unavailable = await fetch(healthUrl);
+      const worker = server.getWorker();
+      server.clearLogs();
+      const [unavailable, cleanupResult] = await Promise.all([
+        fetch(healthUrl),
+        worker.scheduled({ cron, scheduledTime: new Date() }),
+      ]);
       assert.deepEqual(await checkJson(unavailable, 503), {
         version,
         database: false,
       });
 
-      const worker = server.getWorker();
+      assert.equal(cleanupResult.outcome, "exception");
+      assert.match(JSON.stringify(server.getLogs()), /Page cleanup failed/);
       await worker.applyD1Migrations("DB");
       const healthy = await fetch(healthUrl);
       assert.deepEqual(await checkJson(healthy, 200), {
@@ -347,8 +353,17 @@ test("the built Suraluna app runs as one local Worker", async (t) => {
         original.end_date,
         threeMonthsAfter(jakartaDay(saved.confirmed_at_ms)),
       );
+      assert.deepEqual(
+        await checkJson(await pay(code, "TEST-FIRST"), 200),
+        original,
+      );
       assert.deepEqual(await checkJson(await page(code), 200), original);
-      assert.deepEqual(await checkJson(await pay(other, "test-first"), 409), {
+      const count = await db
+        .prepare("SELECT COUNT(*) AS count FROM payments WHERE page_code = ?")
+        .bind(code)
+        .first();
+      assert.equal(count.count, 1);
+      assert.deepEqual(await checkJson(await pay(other, "TEST-FIRST"), 409), {
         error: "transaction_already_used",
       });
       assert.equal((await dates(other)).end_date, null);
@@ -399,6 +414,7 @@ test("the built Suraluna app runs as one local Worker", async (t) => {
     "rolls back the receipt when the associated page update fails",
     async () => {
       const code = await draft();
+      server.clearLogs();
       await db
         .prepare(
           `CREATE TRIGGER reject_test_update BEFORE UPDATE OF end_date ON pages
@@ -416,6 +432,14 @@ test("the built Suraluna app runs as one local Worker", async (t) => {
       }
       const restored = await checkJson(await pay(code, "test-retry"), 200);
       assert.deepEqual(await checkJson(await page(code), 200), restored);
+      const logs = JSON.stringify(server.getLogs());
+      assert.match(logs, /API request failed \(\w+\)/);
+      for (const value of [code, token, "test-retry", "forced test failure"]) {
+        assert.ok(
+          !logs.includes(value),
+          "Worker logs must omit sensitive values and raw errors",
+        );
+      }
     },
   );
 
@@ -470,7 +494,7 @@ test("the built Suraluna app runs as one local Worker", async (t) => {
       }
       assert.deepEqual(await checkJson(await page(code), 404), notFound);
       assert.deepEqual(
-        await checkJson(await pay(code, "test-life"), 200),
+        await checkJson(await pay(code, "TEST-LIFE"), 200),
         original,
       );
       assert.deepEqual(
@@ -480,6 +504,43 @@ test("the built Suraluna app runs as one local Worker", async (t) => {
         },
       );
       assert.equal((await dates(keptDraft)).end_date, null);
+    },
+  );
+
+  await t.test(
+    "renewals racing cleanup keep the page and receipt together",
+    async () => {
+      for (let attempt = 0; attempt < 6; attempt++) {
+        const code = await draft();
+        const transaction = `test-cleanup-race-${attempt}`;
+        const raceDay = jakartaDay();
+        await setEnd(code, daysAfter(raceDay, -30));
+        assert.deepEqual(await checkJson(await page(code), 410), {
+          error: "page_closed",
+        });
+
+        const scheduledTime = new Date(
+          `${daysAfter(raceDay, 1)}T00:00:00+07:00`,
+        );
+        const [payment, sweep] = await Promise.all([
+          pay(code, transaction),
+          worker.scheduled({ cron, scheduledTime }),
+        ]);
+        assert.equal(sweep.outcome, "ok");
+
+        if (payment.status === 200) {
+          const renewed = await checkJson(payment, 200);
+          const saved = await receipt(transaction);
+          assert.equal(saved.page_code, code);
+          assert.equal(saved.end_date, renewed.end_date);
+          assert.deepEqual(await checkJson(await page(code), 200), renewed);
+        } else {
+          assert.deepEqual(await checkJson(payment, 404), notFound);
+          assert.equal(await dates(code), null);
+          assert.equal(await receipt(transaction), null);
+          assert.deepEqual(await checkJson(await page(code), 404), notFound);
+        }
+      }
     },
   );
 });

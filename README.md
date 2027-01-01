@@ -49,8 +49,10 @@ pnpm pay <code> <transaction-number>
 ```
 
 Use the code from `pnpm draft`. Confirm only after you see the Rp149,000 payment in
-GoPay. The payment command prints the end date. A transaction number can be used
-once, and retrying it for the same page returns its original end date.
+GoPay. GoPay shows both a transaction number and an Order ID. Always use the
+transaction number for `pnpm pay`. The command prints the end date. Retrying a
+transaction number for the same page returns its original end date regardless
+of letter case.
 
 The dev command creates `apps/api/.dev.vars` with a random `ADMIN_TOKEN` when the
 file is missing. The commands read the token from that file. Direct admin
@@ -64,8 +66,9 @@ from the confirmation date.
 
 `GET /api/pages/{code}` returns the end date for online pages, 410 for closed
 pages, and 404 for drafts, deleted pages and unknown codes. After 30 full days
-following the end date or last draft change, the page is due for removal. The
-daily cleanup runs at midnight in Jakarta and keeps payment receipts.
+following the end date or last draft change, the page is due for removal.
+When deployed, daily cleanup runs at midnight in Jakarta and keeps payment
+receipts. Wrangler runs cleanup locally only when you trigger it manually.
 
 ## Rights
 

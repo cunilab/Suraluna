@@ -48,6 +48,7 @@ pub async fn page_dates(db: &D1Database, code: &str) -> Result<Option<PageDates>
 }
 
 fn receipt_query(db: &D1Database, transaction: &str) -> Result<D1PreparedStatement> {
+    // The transaction_number column uses NOCASE for both lookups and uniqueness.
     db.prepare("SELECT page_code, end_date FROM payments WHERE transaction_number = ?")
         .bind(&[string(transaction)])
 }
@@ -72,8 +73,7 @@ pub async fn confirm_payment(
                 (transaction_number, page_code, amount_idr, method, confirmed_at_ms, end_date)
              SELECT ?1, code, ?2, 'gopay_manual', ?3, ?4 FROM pages
              WHERE code = ?5 AND last_changed_on = ?6 AND end_date IS ?7
-             ON CONFLICT(transaction_number) DO NOTHING
-             RETURNING transaction_number",
+             ON CONFLICT(transaction_number) DO NOTHING",
         )
         .bind(&[
             string(transaction),
@@ -87,16 +87,10 @@ pub async fn confirm_payment(
     let results = db
         .batch(vec![insert, receipt_query(db, transaction)?])
         .await?;
-    let [insert, receipt] = results.as_slice() else {
+    let [_, receipt] = results.as_slice() else {
         return Err(Error::RustError("Unexpected payment batch result".into()));
     };
-    // RETURNING counts the inserted payment without including the trigger's update.
-    let inserted = insert.results::<serde::de::IgnoredAny>()?.len();
-    let receipt = receipt.results::<Receipt>()?.pop();
-    if inserted == 1 && receipt.is_none() {
-        return Err(Error::RustError("Missing payment receipt".into()));
-    }
-    Ok(receipt)
+    Ok(receipt.results::<Receipt>()?.pop())
 }
 
 pub async fn delete_due(db: &D1Database, cutoff: NaiveDate) -> Result<usize> {

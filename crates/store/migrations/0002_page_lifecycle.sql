@@ -10,7 +10,7 @@ CREATE INDEX paid_cleanup ON pages(end_date) WHERE end_date IS NOT NULL;
 -- Keep receipts after the page is removed. The end date records the answer
 -- to this confirmation so a retry returns the same answer after a later renewal.
 CREATE TABLE payments (
-  transaction_number TEXT PRIMARY KEY NOT NULL,
+  transaction_number TEXT COLLATE NOCASE PRIMARY KEY NOT NULL,
   page_code TEXT NOT NULL,
   amount_idr INTEGER NOT NULL CHECK (amount_idr > 0),
   method TEXT NOT NULL CHECK (method = 'gopay_manual'),
