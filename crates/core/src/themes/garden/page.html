@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id">
+<html lang="{{lang}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,11 +7,12 @@
 <title>{{title}}</title>
 <meta name="description" content="{{description}}">
 <meta property="og:type" content="website">
-<meta property="og:locale" content="id_ID">
+<meta property="og:locale" content="{{locale}}">
 <meta property="og:title" content="{{title}}">
 <meta property="og:description" content="{{description}}">
 <link rel="icon" href="/brand/favicon.svg">
-<link rel="stylesheet" href="/taman/style.css">{{script}}
+<link rel="stylesheet" href="/themes/garden/fonts.css">
+<link rel="stylesheet" href="/themes/garden/style.css">{{script}}
 </head>
 <body>
 <svg class="defs" aria-hidden="true">
@@ -21,7 +22,7 @@
 <header class="hero">
 <div class="arch">
 <div class="fill">
-<p class="kicker">Undangan Pernikahan</p>
+<p class="kicker">{{kicker}}</p>
 <h1 class="names{{hero_size}}">{{groom_call}} <span class="amp">&amp;</span> {{bride_call}}</h1>
 <p class="date">{{date}}</p>
 </div>
@@ -29,37 +30,37 @@
 <svg class="vine top" viewBox="280 60 110 160" width="110" height="160" aria-hidden="true"><path class="st" d="M298,82C330,112 352,140 362,196"/><path class="l" transform="translate(312.3 96)rotate(94.4)" d="M0 0C7 -8.4 17.4 -7 23.2 0C17.4 7 7 8.4 0 0Z"/><path class="l" transform="translate(325 110.5)rotate(3.3)" d="M0 0C6.4 -7.6 15.9 -6.4 21.2 0C15.9 6.4 6.4 7.6 0 0Z"/><path class="a" transform="translate(336.2 126)rotate(105.6)" d="M0 0C5.7 -6.9 14.3 -5.7 19.1 0C14.3 5.7 5.7 6.9 0 0Z"/><path class="l" transform="translate(345.8 143.2)rotate(16.7)" d="M0 0C5.1 -6.1 12.8 -5.1 17 0C12.8 5.1 5.1 6.1 0 0Z"/><path class="l" transform="translate(353.7 163)rotate(119.7)" d="M0 0C4.5 -5.4 11.3 -4.5 15 0C11.3 4.5 4.5 5.4 0 0Z"/><path class="a" transform="translate(360 185.8)rotate(29.9)" d="M0 0C3.9 -4.6 9.7 -3.9 12.9 0C9.7 3.9 3.9 4.6 0 0Z"/><path class="l" transform="translate(362 196)rotate(79.9)" d="M0 0C3.6 -4.4 9.1 -3.6 12.1 0C9.1 3.6 3.6 4.4 0 0Z"/><g class="b"><circle cx="329" cy="104" r="5.7"/><circle cx="324.2" cy="110.7" r="5.7"/><circle cx="316.3" cy="108.1" r="5.7"/><circle cx="316.3" cy="99.9" r="5.7"/><circle cx="324.2" cy="97.3" r="5.7"/></g><circle class="s" cx="322" cy="104" r="4.2"/></svg>
 <svg class="vine bottom" viewBox="262 390 128 320" width="128" height="320" aria-hidden="true"><path class="st" d="M374,700C340,620 392,520 356,400"/><path class="l" transform="translate(367.8 681.8)rotate(-56.4)" d="M0 0C11.3 -13.5 28.2 -11.3 37.6 0C28.2 11.3 11.3 13.5 0 0Z"/><path class="l" transform="translate(363.9 662.8)rotate(-145.7)" d="M0 0C10.8 -13 27.1 -10.8 36.1 0C27.1 10.8 10.8 13 0 0Z"/><path class="a" transform="translate(362.1 643.3)rotate(-44.4)" d="M0 0C10.4 -12.4 25.9 -10.3 34.5 0C25.9 10.4 10.4 12.4 0 0Z"/><path class="l" transform="translate(361.9 623)rotate(-136.6)" d="M0 0C9.9 -11.9 24.8 -9.9 33 0C24.8 9.9 9.9 11.9 0 0Z"/><path class="l" transform="translate(362.8 602.1)rotate(-38.3)" d="M0 0C9.5 -11.3 23.6 -9.4 31.5 0C23.6 9.5 9.5 11.3 0 0Z"/><path class="a" transform="translate(364.4 580.5)rotate(-133.2)" d="M0 0C9 -10.8 22.5 -9 30 0C22.5 9 9 10.8 0 0Z"/><path class="l" transform="translate(366.3 558.3)rotate(-37.3)" d="M0 0C8.5 -10.2 21.3 -8.5 28.4 0C21.3 8.5 8.5 10.2 0 0Z"/><path class="l" transform="translate(368 535.3)rotate(-134.4)" d="M0 0C8.1 -9.7 20.2 -8.1 26.9 0C20.2 8.1 8.1 9.7 0 0Z"/><path class="a" transform="translate(369.2 511.7)rotate(-40.5)" d="M0 0C7.6 -9.1 19 -7.6 25.4 0C19 7.6 7.6 9.1 0 0Z"/><path class="l" transform="translate(369.2 487.5)rotate(-139.6)" d="M0 0C7.2 -8.6 17.9 -7.2 23.9 0C17.9 7.2 7.2 8.6 0 0Z"/><path class="l" transform="translate(367.9 462.6)rotate(-47.4)" d="M0 0C6.7 -8.1 16.8 -6.7 22.4 0C16.8 6.7 6.7 8.1 0 0Z"/><path class="a" transform="translate(364.6 437)rotate(-147.9)" d="M0 0C6.2 -7.5 15.6 -6.2 20.8 0C15.6 6.2 6.2 7.5 0 0Z"/><path class="l" transform="translate(359 410.7)rotate(-56.9)" d="M0 0C5.8 -6.9 14.5 -5.8 19.3 0C14.5 5.8 5.8 6.9 0 0Z"/><path class="l" transform="translate(356 400)rotate(-106.7)" d="M0 0C5.6 -6.7 14 -5.6 18.7 0C14 5.6 5.6 6.7 0 0Z"/><path class="st" d="M366,640C330,650 318,610 286,604"/><path class="l" transform="translate(348.2 640.9)rotate(-120.1)" d="M0 0C6.9 -8.2 17.2 -6.9 22.9 0C17.2 6.9 6.9 8.2 0 0Z"/><path class="l" transform="translate(333.6 634.8)rotate(-195)" d="M0 0C6.1 -7.3 15.3 -6.1 20.4 0C15.3 6.1 6.1 7.3 0 0Z"/><path class="a" transform="translate(320.7 624.8)rotate(-91.4)" d="M0 0C5.4 -6.5 13.5 -5.4 18 0C13.5 5.4 5.4 6.5 0 0Z"/><path class="l" transform="translate(307.6 614.1)rotate(-192.1)" d="M0 0C4.6 -5.6 11.6 -4.6 15.5 0C11.6 4.6 4.6 5.6 0 0Z"/><path class="l" transform="translate(292.8 605.9)rotate(-112.7)" d="M0 0C3.9 -4.7 9.8 -3.9 13.1 0C9.8 3.9 3.9 4.7 0 0Z"/><path class="l" transform="translate(286 604)rotate(-169.4)" d="M0 0C3.6 -4.4 9.1 -3.6 12.1 0C9.1 3.6 3.6 4.4 0 0Z"/><g class="b"><circle cx="368" cy="566" r="9.8"/><circle cx="359.7" cy="577.4" r="9.8"/><circle cx="346.3" cy="573.1" r="9.8"/><circle cx="346.3" cy="558.9" r="9.8"/><circle cx="359.7" cy="554.6" r="9.8"/></g><circle class="s" cx="356" cy="566" r="7.2"/><g class="b"><circle cx="343" cy="630" r="5.7"/><circle cx="338.2" cy="636.7" r="5.7"/><circle cx="330.3" cy="634.1" r="5.7"/><circle cx="330.3" cy="625.9" r="5.7"/><circle cx="338.2" cy="623.3" r="5.7"/></g><circle class="s" cx="336" cy="630" r="4.2"/><g class="b"><circle cx="378" cy="484" r="4.9"/><circle cx="373.9" cy="489.7" r="4.9"/><circle cx="367.1" cy="487.5" r="4.9"/><circle cx="367.1" cy="480.5" r="4.9"/><circle cx="373.9" cy="478.3" r="4.9"/></g><circle class="s" cx="372" cy="484" r="3.6"/></svg>
 </div>
-<p class="open"><a class="btn" href="{{open_href}}">Buka undangan</a></p>
+<p class="open"><a class="btn" href="{{open_href}}">{{open}}</a></p>
 </header>
 <main>
-<section id="hari" aria-labelledby="judul-hari">
+<section id="day" aria-labelledby="day-title">
 <svg class="sprig" width="200" height="44" aria-hidden="true"><use href="#sprig"/></svg>
-<h2 id="judul-hari">Hari Bahagia</h2>
+<h2 id="day-title">{{day_heading}}</h2>
 <p class="big"><span>{{weekday}}</span> <b>{{day}}</b> <span>{{month}}</span></p>{{countdown}}
 </section>
-<section aria-labelledby="judul-salam">
-<h2 class="sr" id="judul-salam">Salam</h2>
-<p class="quote">Dengan penuh kebahagiaan, kami mengundang Bapak/Ibu/Saudara/i untuk hadir dan memberikan restu di hari pernikahan kami.</p>
+<section aria-labelledby="greeting-title">
+<h2 class="sr" id="greeting-title">{{greeting_heading}}</h2>
+<p class="quote">{{greeting}}</p>
 </section>
-<section aria-labelledby="judul-mempelai">
+<section aria-labelledby="couple-title">
 <svg class="sprig" width="200" height="44" aria-hidden="true"><use href="#sprig"/></svg>
-<h2 id="judul-mempelai">Mempelai</h2>
+<h2 id="couple-title">{{couple_heading}}</h2>
 {{groom}}
 <p class="join" aria-hidden="true">&amp;</p>
 {{bride}}
 </section>
-<section class="events" aria-labelledby="judul-acara">
+<section class="events" aria-labelledby="events-title">
 <div class="card">
-<h2 id="judul-acara">Acara</h2>
+<h2 id="events-title">{{events_heading}}</h2>
 {{events}}
 </div>
 </section>
-<section class="end" aria-labelledby="judul-terima-kasih">
+<section class="end" aria-labelledby="thanks-title">
 <svg class="sprig" width="200" height="44" aria-hidden="true"><use href="#sprig"/></svg>
-<h2 id="judul-terima-kasih">Terima Kasih</h2>
-<p class="thanks">Kehadiran dan doa restu Anda sangat berarti bagi kami.</p>
+<h2 id="thanks-title">{{thanks_heading}}</h2>
+<p class="thanks">{{thanks}}</p>
 <p class="names{{end_size}}">{{groom_call}} <span class="amp">&amp;</span> {{bride_call}}</p>
-<p class="made"><img src="/brand/suraluna-sign-32px-colour-for-light.svg" width="22" height="22" alt=""> Dibuat dengan Suraluna</p>
+<p class="made"><img src="/brand/suraluna-sign-32px-colour-for-light.svg" width="22" height="22" alt=""> {{made_with}}</p>
 </section>
 </main>
 </body>

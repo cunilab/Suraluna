@@ -1,13 +1,13 @@
-//! Page addresses. Each one is a DNS label, so it can become a subdomain later.
+//! Addresses of invitations. Each one is a DNS label, so it can become a
+//! subdomain later.
+
+use super::field_error::ErrorCode;
 
 pub const MIN: usize = 3;
 pub const MAX: usize = 50;
 
-pub const FORMAT_MESSAGE: &str = "Pakai 3 sampai 50 huruf kecil, angka, atau tanda hubung. Awali dan akhiri dengan huruf atau angka.";
-pub const RESERVED_MESSAGE: &str = "Alamat ini dipakai sistem. Pilih alamat lain.";
-pub const TAKEN_MESSAGE: &str = "Alamat ini sudah dipakai. Pilih alamat lain.";
-
-/// Every path of the site, and names that must not look like a couple's page.
+/// Every path of the site, and names that must not look like a customer's
+/// invitation.
 const RESERVED: &[&str] = &[
     "404",
     "account",
@@ -25,11 +25,14 @@ const RESERVED: &[&str] = &[
     "blog",
     "brand",
     "buat",
+    "create",
     "cdn",
     "daftar",
     "dashboard",
     "demo",
     "dev",
+    "edit",
+    "en",
     "favicon",
     "fonts",
     "ftp",
@@ -37,6 +40,7 @@ const RESERVED: &[&str] = &[
     "harga",
     "health",
     "help",
+    "id",
     "imap",
     "index",
     "info",
@@ -78,6 +82,7 @@ const RESERVED: &[&str] = &[
     "taman",
     "tentang",
     "test",
+    "themes",
     "ubah",
     "undangan",
     "webmail",
@@ -99,12 +104,12 @@ pub fn is_reserved(address: &str) -> bool {
     RESERVED.contains(&address)
 }
 
-/// The message for an address nobody may use, if it is one.
-pub fn problem(address: &str) -> Option<&'static str> {
+/// Why nobody may use an address, if that is so.
+pub fn problem(address: &str) -> Option<ErrorCode> {
     if !is_valid(address) {
-        Some(FORMAT_MESSAGE)
+        Some(ErrorCode::AddressFormat)
     } else if is_reserved(address) {
-        Some(RESERVED_MESSAGE)
+        Some(ErrorCode::AddressReserved)
     } else {
         None
     }
@@ -147,7 +152,11 @@ mod tests {
             "andré",
             "<script>",
         ] {
-            assert_eq!(problem(address), Some(FORMAT_MESSAGE), "{address}");
+            assert_eq!(
+                problem(address),
+                Some(ErrorCode::AddressFormat),
+                "{address}"
+            );
         }
     }
 
@@ -155,12 +164,21 @@ mod tests {
     fn site_paths_and_system_names_are_reserved() {
         for address in [
             "www", "api", "admin", "buat", "ubah", "brand", "mail", "app", "help", "status",
-            "suraluna", "taman", "404", "index",
+            "suraluna", "taman", "404", "index", "create", "edit", "themes",
         ] {
-            assert_eq!(problem(address), Some(RESERVED_MESSAGE), "{address}");
+            assert_eq!(
+                problem(address),
+                Some(ErrorCode::AddressReserved),
+                "{address}"
+            );
         }
+        // The language paths are too short to be addresses today. They are
+        // listed so that they stay taken if the shortest length changes.
+        assert!(is_reserved("en") && is_reserved("id"));
         assert!(
-            RESERVED.iter().all(|word| is_valid(word)),
+            RESERVED
+                .iter()
+                .all(|word| is_valid(word) || ["en", "id"].contains(word)),
             "a word that is never a valid address does not belong in the list"
         );
     }

@@ -31,7 +31,7 @@ async function pay(code, transaction_number) {
     throw new Error("ADMIN_TOKEN is missing from apps/api/.dev.vars.");
 
   const response = await fetch(
-    `${origin}/api/admin/pages/${encodeURIComponent(code)}/payments`,
+    `${origin}/api/admin/invitations/${encodeURIComponent(code)}/payments`,
     {
       method: "POST",
       headers: {
@@ -55,7 +55,7 @@ try {
   } else if (command === "pay" && args.length === 2) {
     const { end_date, address } = await pay(...args);
     console.log(end_date);
-    // A removed page keeps its receipt but no longer has an address.
+    // A removed invitation keeps its receipt but no longer has an address.
     if (address) console.log(`${origin}/${address}`);
   } else {
     throw new Error("Usage: pnpm pay <code> <transaction-number>");

@@ -13,7 +13,7 @@ pub enum BodyError {
 /// Reads at most `limit` bytes and accepts one JSON object. `T` refuses unknown
 /// and repeated fields. No body of this API holds a list, and refusing them
 /// also stops Serde from reading an object's fields out of a list by position.
-pub async fn json_body<T: DeserializeOwned>(
+pub async fn read<T: DeserializeOwned>(
     request: &mut Request,
     limit: usize,
 ) -> std::result::Result<T, BodyError> {

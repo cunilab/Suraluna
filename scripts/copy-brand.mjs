@@ -4,8 +4,8 @@ import { copyFile, mkdir } from "node:fs/promises";
 const root = new URL("../", import.meta.url);
 const web = new URL("apps/web/", root);
 const brand = new URL("public/brand/", web);
-const taman = new URL("public/taman/", web);
-const fonts = new URL("fonts/", taman);
+const theme = new URL("public/themes/garden/", web);
+const fonts = new URL("fonts/", theme);
 await mkdir(brand, { recursive: true });
 await mkdir(fonts, { recursive: true });
 
@@ -26,8 +26,9 @@ for (const asset of [
 }
 
 const template = "crates/core/src/themes/garden";
-await copy(`${template}/style.css`, taman);
-await copy(`${template}/countdown.js`, taman);
+for (const file of ["fonts.css", "style.css", "countdown.js"]) {
+  await copy(`${template}/${file}`, theme);
+}
 
 // The letters of the guest page, with their licences.
 for (const [family, faces] of [
