@@ -3,6 +3,11 @@
   <img src="brand/logo/suraluna-wide-colour-for-light.svg" alt="Suraluna" width="320">
 </picture>
 
+Suraluna is an app platform, and the result is the invitation. The **platform**
+is where customers make, pay for and manage their invitations. An
+**invitation** is the published page that guests open, with its own theme and
+language and nothing of the platform's look but a small "made with" mark.
+
 **Make a beautiful page for someone in a few minutes, and send it as a link.**
 
 The name joins _surat_ (letter) and _luna_ (moon): the rabbit in the moon delivers your letter.
@@ -35,21 +40,46 @@ http://127.0.0.1:8787/api/health for the local D1 status. The first run fetches
 the Worker build tools. Stop with Ctrl+C. Restart to rebuild the static pages
 or apply new migrations.
 
-Run `pnpm check` for formatting, linting, types and Rust tests. Run
+Run `pnpm check` for formatting, linting, types, structure, messages and Rust
+tests. Run
 `pnpm test:app` to build and test the real Worker with an isolated local
 database.
 
-## Wedding pages
+## How the code is laid out
 
-The couple opens `/buat`, types the facts of the wedding and saves. They get a
-private link (`/ubah#…`) and a page code. The link is the only way to change the
-page, because there is no login; the database keeps only a hash of its key.
-Guests open `/<address>`, a page the Worker makes from
-[`crates/core/templates/taman`](crates/core/templates/taman). A draft, a deleted
-page and an unknown address all give the same 404, and a closed page gives 410.
+Few top-level parts, then one folder per area with a short README, then one
+concept per file. An area has the same name in every layer.
 
-With `pnpm dev` running, save a page at http://127.0.0.1:8787/buat, then confirm
-a payment from a second terminal:
+| Area          | What belongs to it                               |
+| ------------- | ------------------------------------------------ |
+| `invitations` | content, address, life of a page, edit key, form |
+| `payments`    | offer, confirming a payment, receipts            |
+| `themes`      | the guest page and its looks, now `garden`       |
+
+| Layer                                  | What it is                                   |
+| -------------------------------------- | -------------------------------------------- |
+| [`crates/core/src`](crates/core/src)   | Rules, without a database or web code        |
+| [`crates/store/src`](crates/store/src) | D1 queries; migrations are beside it         |
+| [`apps/api/src`](apps/api/src)         | The only Worker: the API and the guest pages |
+| [`apps/web/src`](apps/web/src)         | The platform's website; it uses only the API |
+
+## Invitations
+
+A customer opens `/create`, types the facts of the wedding, chooses the language
+of the invitation and saves. They get a private link (`/edit#…`) and a page
+code. The link is the only way to change the invitation, because there is no
+login; the database keeps only a hash of its key. Guests open `/<address>`, a
+page the Worker makes from the
+[`garden`](crates/core/src/themes/garden) theme. A draft, a deleted invitation
+and an unknown address all give the same 404, and a closed one gives 410.
+
+The website is Indonesian at `/` and English at `/en`. Its texts are in
+[`apps/web/messages`](apps/web/messages); the guest page's are in
+[`crates/core/src/themes/messages`](crates/core/src/themes/messages). What a
+customer types is never translated.
+
+With `pnpm dev` running, save an invitation at http://127.0.0.1:8787/create, then
+confirm a payment from a second terminal:
 
 ```sh
 pnpm pay <code> <transaction-number>
@@ -58,7 +88,7 @@ pnpm pay <code> <transaction-number>
 Confirm only after you see the Rp149,000 payment in GoPay. GoPay shows both a
 transaction number and an Order ID. Always use the transaction number. The
 command prints the end date and the page address. Retrying a transaction number
-for the same page returns its original end date regardless of letter case.
+for the same invitation returns its original end date regardless of letter case.
 
 The dev command creates `apps/api/.dev.vars` with a random `ADMIN_TOKEN` when the
 file is missing. The command reads the token from that file. Direct admin
@@ -69,9 +99,9 @@ Confirmation publishes the draft for three calendar months. The page stays
 online through its entire end date in Jakarta time. Renewing an online page
 adds three months to its end date. Renewing a closed page starts three months
 from the confirmation date. After 30 full days following the end date or last
-draft change, the page is due for removal. When deployed, daily cleanup runs at
-midnight in Jakarta and keeps payment receipts. Wrangler runs cleanup locally
-only when you trigger it manually.
+draft change, the invitation is due for removal. When deployed, daily cleanup
+runs at midnight in Jakarta and keeps payment receipts. Wrangler runs cleanup
+locally only when you trigger it manually.
 
 ## Rights
 
@@ -79,4 +109,4 @@ The Suraluna name, logo, rabbit and drawings are not free to reuse. All rights r
 The fonts Quicksand, Figtree and Cormorant Garamond are used under the SIL Open
 Font License 1.1. The licence texts are in [`brand/fonts`](brand/fonts) and, for
 Cormorant Garamond, in
-[`crates/core/templates/taman`](crates/core/templates/taman/OFL-cormorant-garamond.txt).
+[`crates/core/src/themes/garden`](crates/core/src/themes/garden/OFL-cormorant-garamond.txt).
