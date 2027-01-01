@@ -1,0 +1,10 @@
+brand/
+.warren/
+.tools/
+.next/
+out/
+node_modules/
+target/
+apps/api/build/
+apps/web/public/brand/
+pnpm-lock.yaml

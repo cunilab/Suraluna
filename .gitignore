@@ -1,0 +1,11 @@
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+.wrangler/
+apps/web/public/brand/
+apps/api/build/
+/target/
+/.tools/
+/.warren/
