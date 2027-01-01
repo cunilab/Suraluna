@@ -74,6 +74,16 @@ pub async fn json_body<T: DeserializeOwned>(
     request: &mut Request,
     allow_empty: bool,
 ) -> std::result::Result<T, BodyError> {
+    if request
+        .headers()
+        .get("Content-Length")
+        .ok()
+        .flatten()
+        .and_then(|length| length.parse::<u64>().ok())
+        .is_some_and(|length| length > MAX_BODY_BYTES as u64)
+    {
+        return Err(BodyError::TooLarge);
+    }
     let mut bytes = Vec::new();
     if request.inner().body().is_some() {
         let mut body = request.stream().map_err(|_| BodyError::Invalid)?;
