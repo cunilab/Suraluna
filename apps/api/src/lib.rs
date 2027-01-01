@@ -1,38 +1,38 @@
 mod admin;
+mod guest;
+mod input;
+mod keys;
+mod page;
 
 use chrono::NaiveDate;
-use serde::Deserialize;
 use serde_json::{Value, json};
-use suraluna_core::{PageState, deletion_cutoff, jakarta_day};
-use suraluna_store::Receipt;
+use suraluna_core::{deletion_cutoff, jakarta_day};
 use worker::wasm_bindgen::{JsValue, prelude::wasm_bindgen};
 use worker::worker_sys::{ScheduleContext, ScheduledEvent};
 use worker::{
-    Context, Date, Env, Error, Method, Request, Response, Result, console_error, console_log,
-    event, js_sys,
+    Context, Date, Env, Error, Headers, Method, Request, Response, Result, console_error,
+    console_log, event, js_sys,
 };
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct DraftInput {}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct PaymentInput {
-    transaction_number: String,
-}
 
 #[event(fetch)]
 async fn fetch(request: Request, env: Env, _: Context) -> Result<Response> {
-    match route(request, &env).await {
-        Ok(response) => Ok(response),
-        Err(error) => {
-            // Log the variant name only. Error messages may contain request or D1 values.
-            let kind: &'static str = error.into();
-            console_error!("API request failed ({kind})");
+    let path = request.path();
+    let api = path == "/api" || path.starts_with("/api/");
+    let result = if api {
+        route(request, &env).await
+    } else {
+        guest::serve(request, &env).await
+    };
+    result.or_else(|error| {
+        // Log the variant name only. Error messages may contain request or D1 values.
+        let kind: &'static str = error.into();
+        console_error!("Request failed ({kind})");
+        if api {
             api_error(503, "unavailable")
+        } else {
+            guest::page_response(503, "Maaf, terjadi kesalahan. Silakan coba lagi.".into())
         }
-    }
+    })
 }
 
 async fn route(request: Request, env: &Env) -> Result<Response> {
@@ -56,104 +56,24 @@ async fn route(request: Request, env: &Env) -> Result<Response> {
             )
         }
         "/api/health" => method_not_allowed("GET"),
-        "/api/admin/pages" if request.method() == Method::Post => create_draft(request, env).await,
-        "/api/admin/pages" => method_not_allowed("POST"),
+        "/api/page" => match request.method() {
+            Method::Get => page::read(request, env).await,
+            Method::Post => page::create(request, env).await,
+            Method::Put => page::update(request, env).await,
+            _ => method_not_allowed("GET, POST, PUT"),
+        },
+        "/api/page/preview" if request.method() == Method::Get => page::preview(request, env).await,
+        "/api/page/preview" => method_not_allowed("GET"),
         _ => match path.split('/').collect::<Vec<_>>().as_slice() {
-            ["", "api", "pages", code] if admin::valid_code(code) => {
-                if request.method() != Method::Get {
-                    return method_not_allowed("GET");
-                }
-                get_page(env, code).await
-            }
-            ["", "api", "admin", "pages", code, "payments"] if admin::valid_code(code) => {
+            ["", "api", "admin", "pages", code, "payments"] if keys::valid_code(code) => {
                 if request.method() != Method::Post {
                     return method_not_allowed("POST");
                 }
-                confirm_payment(request, env, code).await
+                admin::confirm_payment(request, env, code).await
             }
             _ => api_error(404, "not_found"),
         },
     }
-}
-
-async fn get_page(env: &Env, code: &str) -> Result<Response> {
-    let db = env.d1("DB")?;
-    let dates = suraluna_store::page_dates(&db, code).await?;
-    let today = day_at(now_ms())?;
-    match dates.map(|page| page.state_on(today)) {
-        Some(PageState::Online { end_date }) => api_response(200, json!({ "end_date": end_date })),
-        Some(PageState::Closed) => api_error(410, "page_closed"),
-        _ => api_error(404, "not_found"),
-    }
-}
-
-async fn create_draft(mut request: Request, env: &Env) -> Result<Response> {
-    if let Err(error) = admin::json_body::<DraftInput>(&mut request, true).await {
-        return body_error(error);
-    }
-    let db = env.d1("DB")?;
-    let today = day_at(now_ms())?;
-    for _ in 0..4 {
-        let code = admin::random_code()?;
-        if suraluna_store::create_draft(&db, &code, today).await? {
-            return api_response(201, json!({ "code": code }));
-        }
-    }
-    api_error(503, "unavailable")
-}
-
-async fn confirm_payment(mut request: Request, env: &Env, code: &str) -> Result<Response> {
-    let input = match admin::json_body::<PaymentInput>(&mut request, false).await {
-        Ok(input) => input,
-        Err(error) => return body_error(error),
-    };
-    let transaction = input.transaction_number;
-    if !(1..=128).contains(&transaction.len())
-        || !transaction.bytes().all(|byte| byte.is_ascii_graphic())
-    {
-        return api_error(400, "invalid_transaction_number");
-    }
-
-    let db = env.d1("DB")?;
-    for _ in 0..8 {
-        let dates = suraluna_store::page_dates(&db, code).await?;
-        let confirmed_at_ms = now_ms();
-        let today = day_at(confirmed_at_ms)?;
-        if let Some(dates) = dates {
-            let state = dates.state_on(today);
-            if state != PageState::Deleted {
-                let end_date = state
-                    .paid_through(today)
-                    .ok_or_else(|| Error::RustError("Cannot calculate payment date".into()))?;
-                if let Some(receipt) = suraluna_store::confirm_payment(
-                    &db,
-                    code,
-                    &transaction,
-                    confirmed_at_ms,
-                    &dates,
-                    end_date,
-                )
-                .await?
-                {
-                    return receipt_response(code, receipt);
-                }
-                // Another write changed the dates before our batch could apply.
-                continue;
-            }
-        }
-        return match suraluna_store::receipt(&db, &transaction).await? {
-            Some(receipt) => receipt_response(code, receipt),
-            None => api_error(404, "not_found"),
-        };
-    }
-    api_error(503, "unavailable")
-}
-
-fn receipt_response(code: &str, receipt: Receipt) -> Result<Response> {
-    if receipt.page_code != code {
-        return api_error(409, "transaction_already_used");
-    }
-    api_response(200, json!({ "end_date": receipt.end_date }))
 }
 
 // workers-rs 0.10's scheduled macro discards the return value. Export the
@@ -199,26 +119,24 @@ fn method_not_allowed(method: &str) -> Result<Response> {
     Ok(response)
 }
 
-fn body_error(error: admin::BodyError) -> Result<Response> {
-    match error {
-        admin::BodyError::TooLarge => api_error(413, "body_too_large"),
-        admin::BodyError::Invalid => api_error(400, "invalid_json"),
-    }
-}
-
 fn api_error(status: u16, error: &str) -> Result<Response> {
     api_response(status, json!({ "error": error }))
 }
 
 fn api_response(status: u16, body: Value) -> Result<Response> {
     let mut response = Response::from_json(&body)?.with_status(status);
-    let headers = response.headers_mut();
+    secure(
+        response.headers_mut(),
+        "default-src 'none'; frame-ancestors 'none'",
+    )?;
+    Ok(response)
+}
+
+/// The headers of every answer the Worker makes itself.
+fn secure(headers: &mut Headers, content_security_policy: &str) -> Result<()> {
     for (name, value) in [
         ("Cache-Control", "no-store"),
-        (
-            "Content-Security-Policy",
-            "default-src 'none'; frame-ancestors 'none'",
-        ),
+        ("Content-Security-Policy", content_security_policy),
         (
             "Permissions-Policy",
             "camera=(), microphone=(), geolocation=()",
@@ -230,5 +148,5 @@ fn api_response(status: u16, body: Value) -> Result<Response> {
     ] {
         headers.set(name, value)?;
     }
-    Ok(response)
+    Ok(())
 }

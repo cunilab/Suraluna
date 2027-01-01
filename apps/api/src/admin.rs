@@ -1,13 +1,23 @@
-use futures_util::StreamExt;
-use serde::de::DeserializeOwned;
+//! The owner's side: confirming a payment.
+
+use crate::input::{self, BodyError};
+use crate::{api_error, api_response, day_at, now_ms};
+use serde::Deserialize;
+use serde_json::json;
 use subtle::ConstantTimeEq;
-use worker::{Env, Request, Result, js_sys, wasm_bindgen::JsCast, web_sys::WorkerGlobalScope};
+use suraluna_core::PageState;
+use suraluna_store::Receipt;
+use worker::{Env, Error, Request, Response, Result};
 
 const MAX_BODY_BYTES: usize = 1024;
 const MIN_TOKEN_BYTES: usize = 32;
 const MAX_TOKEN_BYTES: usize = 256;
-const CODE_LENGTH: usize = 20;
-const CODE_ALPHABET: &[u8] = b"23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PaymentInput {
+    transaction_number: String,
+}
 
 pub fn authorized(request: &Request, env: &Env) -> bool {
     let Ok(setting) = env.secret("ADMIN_TOKEN") else {
@@ -39,74 +49,60 @@ fn token_bytes(token: &str) -> Option<[u8; MAX_TOKEN_BYTES]> {
     Some(bytes)
 }
 
-pub fn valid_code(code: &str) -> bool {
-    code.len() == CODE_LENGTH && code.bytes().all(|byte| CODE_ALPHABET.contains(&byte))
-}
-
-pub fn random_code() -> Result<String> {
-    let scope: WorkerGlobalScope = js_sys::global().unchecked_into();
-    let crypto = scope.crypto()?;
-    let limit = 256 - 256 % CODE_ALPHABET.len();
-    let mut code = String::with_capacity(CODE_LENGTH);
-    let mut bytes = [0; CODE_LENGTH];
-    while code.len() < CODE_LENGTH {
-        crypto.get_random_values_with_u8_array(&mut bytes)?;
-        for byte in bytes
-            .into_iter()
-            .map(usize::from)
-            .filter(|&byte| byte < limit)
-        {
-            code.push(CODE_ALPHABET[byte % CODE_ALPHABET.len()] as char);
-            if code.len() == CODE_LENGTH {
-                break;
-            }
-        }
-    }
-    Ok(code)
-}
-
-pub enum BodyError {
-    TooLarge,
-    Invalid,
-}
-
-pub async fn json_body<T: DeserializeOwned>(
-    request: &mut Request,
-    allow_empty: bool,
-) -> std::result::Result<T, BodyError> {
-    if request
-        .headers()
-        .get("Content-Length")
-        .ok()
-        .flatten()
-        .and_then(|length| length.parse::<u64>().ok())
-        .is_some_and(|length| length > MAX_BODY_BYTES as u64)
-    {
-        return Err(BodyError::TooLarge);
-    }
-    let mut bytes = Vec::new();
-    if request.inner().body().is_some() {
-        let mut body = request.stream().map_err(|_| BodyError::Invalid)?;
-        while let Some(chunk) = body.next().await {
-            let chunk = chunk.map_err(|_| BodyError::Invalid)?;
-            if chunk.len() > MAX_BODY_BYTES - bytes.len() {
-                return Err(BodyError::TooLarge);
-            }
-            bytes.extend_from_slice(&chunk);
-        }
-    }
-    let bytes = if allow_empty && bytes.is_empty() {
-        b"{}"
-    } else {
-        &bytes[..]
+pub async fn confirm_payment(mut request: Request, env: &Env, code: &str) -> Result<Response> {
+    let input = match input::json_body::<PaymentInput>(&mut request, MAX_BODY_BYTES).await {
+        Ok(input) => input,
+        Err(BodyError::TooLarge) => return api_error(413, "body_too_large"),
+        Err(BodyError::Invalid) => return api_error(400, "invalid_json"),
     };
-    // Serde also accepts structs as positional sequences. Require a JSON object.
-    if bytes
-        .iter()
-        .find(|byte| !matches!(byte, b' ' | b'\n' | b'\r' | b'\t'))
-        != Some(&b'{')
+    let transaction = input.transaction_number;
+    if !(1..=128).contains(&transaction.len())
+        || !transaction.bytes().all(|byte| byte.is_ascii_graphic())
     {
-        return Err(BodyError::Invalid);
+        return api_error(400, "invalid_transaction_number");
     }
-    serde_json::from_slice(bytes).map_err(|_| BodyError::Invalid)
+
+    let db = env.d1("DB")?;
+    for _ in 0..8 {
+        let dates = suraluna_store::page_dates(&db, code).await?;
+        let confirmed_at_ms = now_ms();
+        let today = day_at(confirmed_at_ms)?;
+        if let Some(dates) = dates {
+            let state = dates.state_on(today);
+            if state != PageState::Deleted {
+                let end_date = state
+                    .paid_through(today)
+                    .ok_or_else(|| Error::RustError("Cannot calculate payment date".into()))?;
+                if let Some(receipt) = suraluna_store::confirm_payment(
+                    &db,
+                    code,
+                    &transaction,
+                    confirmed_at_ms,
+                    &dates,
+                    end_date,
+                )
+                .await?
+                {
+                    return receipt_response(code, receipt);
+                }
+                // Another write changed the dates before our batch could apply.
+                continue;
+            }
+        }
+        return match suraluna_store::receipt(&db, &transaction).await? {
+            Some(receipt) => receipt_response(code, receipt),
+            None => api_error(404, "not_found"),
+        };
+    }
+    api_error(503, "unavailable")
+}
+
+fn receipt_response(code: &str, receipt: Receipt) -> Result<Response> {
+    if receipt.page_code != code {
+        return api_error(409, "transaction_already_used");
+    }
+    api_response(
+        200,
+        json!({ "end_date": receipt.end_date, "address": receipt.address }),
+    )
 }

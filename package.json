@@ -8,7 +8,6 @@
   },
   "scripts": {
     "dev": "node scripts/admin.mjs init && pnpm build:web && pnpm worker d1 migrations apply DB --local --force && pnpm worker dev --local",
-    "draft": "node scripts/admin.mjs draft",
     "pay": "node scripts/admin.mjs pay",
     "worker": "wrangler --cwd=apps/api",
     "build:web": "pnpm --filter @suraluna/web build",
