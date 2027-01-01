@@ -45,6 +45,17 @@ tests. Run
 `pnpm test:app` to build and test the real Worker with an isolated local
 database.
 
+If your local database already applied an earlier version of migration
+`0003` on this branch, recreate that local database before running
+`pnpm dev`. A database from step 2 can still be upgraded in place.
+
+Wrangler's local request logs include guest addresses and the invitation
+codes in admin paths. Use invented data locally. The privacy test checks
+the application's log messages with Wrangler's request lines filtered out.
+Before going online, disable [Cloudflare invocation logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/)
+with `observability.logs.invocation_logs = false` and keep request URLs and
+authorization headers out of any access logs, traces and log exports.
+
 ## How the code is laid out
 
 Few top-level parts, then one folder per area with a short README, then one
@@ -68,7 +79,9 @@ concept per file. An area has the same name in every layer.
 A customer opens `/create`, types the facts of the wedding, chooses the language
 of the invitation and saves. They get a private link (`/edit#…`) and a page
 code. The link is the only way to change the invitation, because there is no
-login; the database keeps only a hash of its key. Guests open `/<address>`, a
+login. The browser makes the key and the database keeps only its hash. If the
+first save's answer is lost, retrying recovers the same link. Any changes to
+the saved text go through the usual revision check. Guests open `/<address>`, a
 page the Worker makes from the
 [`garden`](crates/core/src/themes/garden) theme. A draft, a deleted invitation
 and an unknown address all give the same 404, and a closed one gives 410.
@@ -87,7 +100,8 @@ pnpm pay <code> <transaction-number>
 
 Confirm only after you see the Rp149,000 payment in GoPay. GoPay shows both a
 transaction number and an Order ID. Always use the transaction number. The
-command prints the end date and the page address. Retrying a transaction number
+command prints the end date and the page address. A new confirmation requires
+an invitation with saved content, an address and a private link. Retrying a transaction number
 for the same invitation returns its original end date regardless of letter case.
 
 The dev command creates `apps/api/.dev.vars` with a random `ADMIN_TOKEN` when the

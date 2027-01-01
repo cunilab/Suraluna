@@ -161,7 +161,46 @@ test("payments", async (t) => {
   });
 
   await t.test(
-    "rolls back a failed payment and logs nothing private",
+    "refuses a new payment for an upgraded row and returns its old receipt",
+    async () => {
+      const code = "YYYYYYYYYYYYYYYYYYYY";
+      const end = threeMonthsAfter(today);
+      // Rows from migration 0002 have no address, content or key.
+      await db
+        .prepare(
+          "INSERT INTO invitations (code, last_changed_on) VALUES (?, ?)",
+        )
+        .bind(code, today)
+        .run();
+      assert.deepEqual(
+        await checkJson(await pay(code, "test-legacy-draft"), 409),
+        { error: "invitation_incomplete" },
+      );
+      assert.equal(await receipt("test-legacy-draft"), null);
+      assert.equal((await row(code)).end_date, null);
+      await db
+        .prepare(
+          `INSERT INTO payments
+       (transaction_number, invitation_code, amount_idr, method, confirmed_at_ms, end_date)
+       VALUES ('test-legacy-receipt', ?, 149000, 'gopay_manual', 1, ?)`,
+        )
+        .bind(code, end)
+        .run();
+      assert.deepEqual(
+        await checkJson(await pay(code, "TEST-LEGACY-RECEIPT"), 200),
+        { end_date: end, address: null },
+      );
+      assert.deepEqual(
+        await checkJson(await pay(code, "test-legacy-renewal"), 409),
+        { error: "invitation_incomplete" },
+      );
+      assert.equal(await receipt("test-legacy-renewal"), null);
+      assert.equal((await row(code)).end_date, end);
+    },
+  );
+
+  await t.test(
+    "rolls back a failed payment and keeps private values out of application logs",
     async () => {
       server.clearLogs();
       const page = await draft("private-log");

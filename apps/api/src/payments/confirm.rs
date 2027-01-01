@@ -33,27 +33,35 @@ pub async fn confirm(mut request: Request, env: &Env, code: &str) -> Result<Resp
 
     let db = env.d1("DB")?;
     for _ in 0..8 {
-        let dates = suraluna_store::invitations::dates(&db, code).await?;
+        let invitation = suraluna_store::invitations::by_code(&db, code).await?;
         let confirmed_at_ms = now_ms();
         let today = day_at(confirmed_at_ms)?;
-        if let Some(dates) = dates {
+        let mut error = (404, "not_found");
+        if let Some(invitation) = invitation {
+            let dates = invitation.dates();
             let state = dates.state_on(today);
             if state != InvitationState::Deleted {
-                let end_date = paid_through(state, today)
-                    .ok_or_else(|| Error::RustError("Cannot calculate payment date".into()))?;
-                if let Some(receipt) =
-                    store::confirm(&db, code, &transaction, confirmed_at_ms, &dates, end_date)
-                        .await?
+                if invitation.content.is_some()
+                    && invitation.address.is_some()
+                    && invitation.key_hash.is_some()
                 {
-                    return answer(code, receipt);
+                    let end_date = paid_through(state, today)
+                        .ok_or_else(|| Error::RustError("Cannot calculate payment date".into()))?;
+                    if let Some(receipt) =
+                        store::confirm(&db, code, &transaction, confirmed_at_ms, &dates, end_date)
+                            .await?
+                    {
+                        return answer(code, receipt);
+                    }
+                    // Another write changed the dates before our batch could apply.
+                    continue;
                 }
-                // Another write changed the dates before our batch could apply.
-                continue;
+                error = (409, "invitation_incomplete");
             }
         }
         return match store::receipt(&db, &transaction).await? {
             Some(receipt) => answer(code, receipt),
-            None => api_error(404, "not_found"),
+            None => api_error(error.0, error.1),
         };
     }
     api_error(503, "unavailable")

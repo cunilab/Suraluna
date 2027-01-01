@@ -26,6 +26,7 @@ pub async fn confirm(
                 (transaction_number, invitation_code, amount_idr, method, confirmed_at_ms, end_date)
              SELECT ?1, code, ?2, 'gopay_manual', ?3, ?4 FROM invitations
              WHERE code = ?5 AND last_changed_on = ?6 AND end_date IS ?7
+               AND content IS NOT NULL AND address IS NOT NULL AND key_hash IS NOT NULL
              ON CONFLICT(transaction_number) DO NOTHING",
         )
         .bind(&[
