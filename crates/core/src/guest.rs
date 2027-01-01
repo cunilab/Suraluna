@@ -42,6 +42,8 @@ pub fn render(content: &Content, now_ms: i64, preview: bool) -> Option<String> {
     } = content;
     let date = parse_date(&first.date)?;
     let month = format!("{} {}", month_name(date), date.year());
+    // Both names get the same size, the one the longest word of either allows.
+    let width = width_class(&groom.call).max(width_class(&bride.call));
     let names = format!("{} &amp; {}", escape(&groom.call), escape(&bride.call));
     let title = format!("Undangan Pernikahan {names}");
     let description = format!(
@@ -64,8 +66,8 @@ pub fn render(content: &Content, now_ms: i64, preview: bool) -> Option<String> {
             "description" => description.clone(),
             "script" => script.into(),
             "hero_size" | "end_size" => size.into(),
-            "groom_call" => name_block(&groom.call),
-            "bride_call" => name_block(&bride.call),
+            "groom_call" => name_block(&groom.call, width),
+            "bride_call" => name_block(&bride.call, width),
             "date" => long_date(date),
             "open_href" => if preview {
                 "about:srcdoc#hari"
@@ -115,17 +117,20 @@ pub fn escape(text: &str) -> String {
     out
 }
 
-/// A rough, generous width of a word in the name lettering, in hundredths of an em.
+/// The width of a word in the name lettering, in hundredths of an em: measured
+/// widths of the italic letters, rounded up.
 fn word_width(word: &str) -> u32 {
     word.chars()
         .map(|c| match c {
-            'M' | 'W' => 95,
+            'W' => 85,
+            'M' => 76,
             'm' | 'w' => 70,
-            'I' | 'f' | 'i' | 'j' | 'l' | 'r' | 't' | '.' | ',' | '\'' | '-' => 34,
-            '0'..='9' => 55,
-            c if c.is_lowercase() => 48,
-            c if c.is_uppercase() => 72,
-            _ => 120,
+            'f' | 'i' | 'j' | 'l' | 't' | 'I' | 'J' | '.' | ',' | '\'' | '-' => 33,
+            'c' | 'e' | 'r' | 's' | 'z' => 36,
+            '0'..='9' => 46,
+            c if c.is_lowercase() => 47,
+            c if c.is_uppercase() => 68,
+            _ => 125,
         })
         .sum()
 }
@@ -147,12 +152,8 @@ fn words(name: &str) -> String {
         .join(" ")
 }
 
-fn name_block(name: &str) -> String {
-    format!(
-        "<span class=\"nm n{}\">{}</span>",
-        width_class(name),
-        words(name)
-    )
+fn name_block(name: &str, width: u32) -> String {
+    format!("<span class=\"nm n{width}\">{}</span>", words(name))
 }
 
 fn person(person: &Person, role: &str) -> String {
@@ -349,13 +350,15 @@ mod tests {
     fn a_word_of_a_name_cannot_break() {
         let mut content = content();
         content.groom.call = "Muhammad Rizky Pratama".into();
+        content.bride.call = "Anindya Kusumawardhani".into();
         content.bride.full = "Anindya Kusumawardhani".into();
         let html = page(&content);
         assert!(html.contains("names long"));
         assert!(html.contains("<span class=\"w\">Kusumawardhani</span>"));
         assert_eq!(width_class("Raka"), 3);
-        assert_eq!(width_class("Anindya Kusumawardhani"), 8);
-        assert_eq!(width_class(&"W".repeat(30)), 29);
+        assert_eq!(width_class("Anindya Kusumawardhani"), 7);
+        assert_eq!(width_class(&"W".repeat(30)), 26);
+        assert_eq!(html.matches("<span class=\"nm n7\">").count(), 4);
         assert_eq!(width_class(&"🎉".repeat(60)), WIDEST_WORD_EM);
     }
 

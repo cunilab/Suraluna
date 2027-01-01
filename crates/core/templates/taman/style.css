@@ -132,6 +132,8 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0;
+  /* Each `font` shorthand would bring back old style numbers. */
+  font-variant-numeric: lining-nums !important;
 }
 html {
   background: var(--bg);
@@ -149,13 +151,20 @@ body {
     400 1rem/1.55 "Taman Sans",
     system-ui,
     sans-serif;
-  font-variant-numeric: lining-nums;
   text-align: center;
 }
 p,
 h2,
 h3 {
   overflow-wrap: anywhere;
+}
+h1,
+h3,
+p {
+  text-wrap: balance;
+}
+b {
+  white-space: nowrap;
 }
 [hidden] {
   display: none !important;
@@ -219,8 +228,13 @@ h3 {
   border-radius: 999px 999px 0 0;
 }
 .fill {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  /* The button below stays on the first screen of a short phone. */
   min-height: 38.5rem;
-  padding: 104px 28px 40px;
+  min-height: clamp(25rem, 100svh - 10rem, 38.5rem);
+  padding: 72px 28px 56px;
   border-radius: 999px 999px 0 0;
   background: var(--arch);
 }

@@ -148,7 +148,10 @@ export function dayAfterClosing(content: Content, end: string): string | null {
 
 export function longDate(day: string): string {
   return new Intl.DateTimeFormat("id-ID", {
-    dateStyle: "full",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
     timeZone: "UTC",
   }).format(new Date(`${day}T00:00:00Z`));
 }
