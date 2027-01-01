@@ -6,6 +6,7 @@ next-env.d.ts
 .wrangler/
 .dev.vars*
 apps/web/public/brand/
+apps/web/public/taman/
 apps/api/build/
 /target/
 /.tools/

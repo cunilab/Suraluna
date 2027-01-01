@@ -2,6 +2,7 @@
   "name": "@suraluna/web",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "build": "node ../../scripts/copy-brand.mjs && next build",
     "lint": "eslint . --max-warnings 0",

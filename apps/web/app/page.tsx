@@ -1,22 +1,11 @@
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { Header } from "@/components/header";
+import { buttonClass } from "@/components/ui/button";
 
 export default function Home() {
   return (
     <div className="mx-auto flex min-h-svh w-full max-w-6xl flex-col px-5 sm:px-10">
-      <header className="flex justify-center border-b border-border py-7 sm:justify-start sm:py-9">
-        <picture>
-          <source
-            media="(prefers-color-scheme: dark)"
-            srcSet="/brand/suraluna-wide-colour-for-dark.svg"
-          />
-          <img
-            src="/brand/suraluna-wide-colour-for-light.svg"
-            alt="Suraluna"
-            width="152"
-            height="35"
-          />
-        </picture>
-      </header>
+      <Header />
       <main className="flex flex-1 items-center py-10 sm:py-14">
         <section className="grid w-full items-center gap-8 rounded-[2rem] border border-border bg-card px-6 py-9 text-center sm:p-12 md:grid-cols-[1fr_0.85fr] md:gap-10 md:text-left lg:px-20 lg:py-16">
           <div className="md:order-2">
@@ -44,9 +33,9 @@ export default function Home() {
               tamu Anda.
             </p>
             <div className="mt-7">
-              <Button className="h-12 rounded-full px-7 text-base" disabled>
-                Segera hadir
-              </Button>
+              <Link href="/buat" prefetch={false} className={buttonClass}>
+                Buat undangan
+              </Link>
             </div>
           </div>
         </section>
