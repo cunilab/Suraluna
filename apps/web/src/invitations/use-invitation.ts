@@ -184,6 +184,7 @@ export function useInvitation(mode: "new" | "edit") {
         // So a reload opens this invitation again instead of an empty form.
         const path = window.location.pathname.replace(/create$/, "edit");
         window.history.replaceState(null, "", `${path}#${created}`);
+        document.title = t.editTitle;
         window.scrollTo({ top: 0 });
         setSaved(t.created);
       } else {
