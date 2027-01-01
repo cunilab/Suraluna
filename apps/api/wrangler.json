@@ -10,8 +10,9 @@
   "build": {
     "command": "node ../../scripts/build-worker.mjs",
     "cwd": ".",
-    "watch_dir": ["src", "../../crates/store/src"]
+    "watch_dir": ["src", "../../crates/core/src", "../../crates/store/src"]
   },
+  "triggers": { "crons": ["0 17 * * *"] },
   "assets": {
     "directory": "../web/out",
     "not_found_handling": "404-page",
