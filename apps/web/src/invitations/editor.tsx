@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { EventFields } from "@/components/event-fields";
-import { Field } from "@/components/field";
-import { Header } from "@/components/header";
-import { Notice } from "@/components/notice";
-import { Preview } from "@/components/preview";
-import { SavedPanel, useSite } from "@/components/saved-panel";
-import { Section } from "@/components/section";
+import { EventFields } from "@/invitations/wedding/event-fields";
+import { Field } from "@/components/ui/field";
+import { Header } from "@/site/header";
+import { Notice } from "@/components/ui/notice";
+import { Preview } from "@/invitations/preview";
+import { SavedPanel, useSite } from "@/invitations/saved-panel";
+import { Section } from "@/components/ui/section";
 import { Button, buttonClass } from "@/components/ui/button";
 import {
   newAttempt,
@@ -16,7 +16,7 @@ import {
   savePage,
   type Answer,
   type PrivateLink,
-} from "@/lib/api";
+} from "@/invitations/api";
 import {
   check,
   dayAfterClosing,
@@ -30,7 +30,7 @@ import {
   type Content,
   type Errors,
   type Person,
-} from "@/lib/rules";
+} from "@/invitations/wedding/rules";
 
 type Load = "loading" | "ready" | "no-link" | "unknown" | "closed" | "failed";
 

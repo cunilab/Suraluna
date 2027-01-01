@@ -1,6 +1,6 @@
 //! The owner's side: confirming a payment.
 
-use crate::input::{self, BodyError};
+use crate::json_body::{self as input, BodyError};
 use crate::{api_error, api_response, day_at, now_ms};
 use serde::Deserialize;
 use serde_json::json;

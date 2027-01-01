@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Header } from "@/components/header";
+import { Header } from "@/site/header";
 import { buttonClass } from "@/components/ui/button";
 
 export default function Home() {

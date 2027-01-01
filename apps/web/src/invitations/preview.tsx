@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { readPreview, type PrivateLink } from "@/lib/api";
+import { readPreview, type PrivateLink } from "@/invitations/api";
 
 /** The guest page as it was last saved, without any script of its own. */
 export function Preview({

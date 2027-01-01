@@ -1,14 +1,15 @@
 //! The couple's side: saving, reading and previewing their page. There is no
 //! login; whoever holds the private link may change the page.
 
-use crate::input::{self, BodyError};
+use crate::json_body::{self as input, BodyError};
 use crate::{api_error, api_response, day_at, guest, keys, now_ms};
 use chrono::Datelike;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use subtle::ConstantTimeEq;
-use suraluna_core::content::{Content, FieldError, parse_date};
-use suraluna_core::{PageState, address, deletion_cutoff};
+use suraluna_core::invitations::address;
+use suraluna_core::invitations::wedding::content::{Content, FieldError, parse_date};
+use suraluna_core::{PageState, deletion_cutoff};
 use suraluna_store::{Days, Page, Saved};
 use worker::{D1Database, Env, Error, Request, Response, Result};
 

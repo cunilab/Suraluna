@@ -1,6 +1,5 @@
-pub mod address;
-pub mod content;
-pub mod guest;
+pub mod invitations;
+pub mod themes;
 
 use chrono::{DateTime, Days, Months, NaiveDate, TimeDelta};
 

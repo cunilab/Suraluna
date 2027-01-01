@@ -1,4 +1,4 @@
-import type { Content, Errors } from "@/lib/rules";
+import type { Content, Errors } from "@/invitations/wedding/rules";
 
 /** The page code and key after `#` in a private link. */
 export type PrivateLink = string;

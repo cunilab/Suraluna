@@ -1,11 +1,13 @@
 //! The guest page, made from templates/taman. Every character a couple typed
 //! reaches the page through [`escape`].
 
-use crate::content::{Content, Event, Person, Zone, map_search_link, parse_date, parse_time};
+use crate::invitations::wedding::content::{
+    Content, Event, Person, Zone, map_search_link, parse_date, parse_time,
+};
 use chrono::{Datelike, NaiveDate};
 
-const PAGE: &str = include_str!("../templates/taman/page.html");
-pub const CLOSED_PAGE: &str = include_str!("../templates/taman/closed.html");
+const PAGE: &str = include_str!("page.html");
+pub const CLOSED_PAGE: &str = include_str!("closed.html");
 
 const COUNTDOWN_SCRIPT: &str = "\n<script src=\"/taman/countdown.js\" defer></script>";
 const DAYS: [&str; 7] = [
@@ -296,7 +298,7 @@ fn venue(event: &Event) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::content::tests::content;
+    use crate::invitations::wedding::content::tests::content;
 
     /// 2027-01-01T00:00:00Z
     const NOW: i64 = 1_798_761_600_000;

@@ -1,4 +1,4 @@
-import { inputClass } from "@/components/field";
+import { inputClass } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { useCopy } from "@/lib/use-copy";
 import { cn } from "@/lib/utils";

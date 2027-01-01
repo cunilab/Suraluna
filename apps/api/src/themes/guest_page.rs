@@ -2,8 +2,9 @@
 //! site ends up here too, and gets the site's 404 page.
 
 use crate::{day_at, now_ms, page, secure};
-use suraluna_core::content::Content;
-use suraluna_core::{PageState, address, guest};
+use suraluna_core::PageState;
+use suraluna_core::invitations::{address, wedding::content::Content};
+use suraluna_core::themes::garden::render as guest;
 use worker::{Env, Error, Method, Request, Response, Result};
 
 const CONTENT_SECURITY_POLICY: &str = "default-src 'none'; style-src 'self'; script-src 'self'; \

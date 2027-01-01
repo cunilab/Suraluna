@@ -1,5 +1,5 @@
-import { Field } from "@/components/field";
-import { limits, type Errors, type Event } from "@/lib/rules";
+import { Field } from "@/components/ui/field";
+import { limits, type Errors, type Event } from "@/invitations/wedding/rules";
 
 const suggestions = [
   "Akad Nikah",

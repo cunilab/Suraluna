@@ -25,7 +25,7 @@ for (const asset of [
   await copy(`brand/${asset}`, brand);
 }
 
-const template = "crates/core/templates/taman";
+const template = "crates/core/src/themes/garden";
 await copy(`${template}/style.css`, taman);
 await copy(`${template}/countdown.js`, taman);
 

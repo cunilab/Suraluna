@@ -1,7 +1,7 @@
-import { CopyLink } from "@/components/copy-link";
-import { Notice } from "@/components/notice";
+import { CopyLink } from "@/components/ui/copy-link";
+import { Notice } from "@/components/ui/notice";
 import { useSyncExternalStore } from "react";
-import { longDate } from "@/lib/rules";
+import { longDate } from "@/invitations/wedding/rules";
 
 const unchanging = () => () => {};
 

@@ -21,7 +21,7 @@ import {
   offerEnd,
   slug,
   suggestAddress,
-} from "../apps/web/lib/rules.ts";
+} from "../apps/web/src/invitations/wedding/rules.ts";
 
 const apiRoot = fileURLToPath(new URL("../apps/api/", import.meta.url));
 const webOut = new URL("../apps/web/out/", import.meta.url);

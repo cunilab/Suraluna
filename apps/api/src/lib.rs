@@ -1,8 +1,11 @@
-mod admin;
-mod guest;
-mod input;
-mod keys;
-mod page;
+mod invitations;
+mod json_body;
+mod payments;
+mod themes;
+
+use invitations::{keys, requests as page};
+use payments::confirm as admin;
+use themes::guest_page as guest;
 
 use chrono::NaiveDate;
 use serde_json::{Value, json};
