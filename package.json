@@ -1,0 +1,21 @@
+{
+  "name": "suraluna",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.31.0",
+  "engines": {
+    "node": "^24.0.0 || ^26.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm build:web && pnpm worker d1 migrations apply DB --local --force && pnpm worker dev --local",
+    "worker": "wrangler --cwd=apps/api",
+    "build:web": "pnpm --filter @suraluna/web build",
+    "check": "pnpm format:check && pnpm --filter @suraluna/web lint && pnpm --filter @suraluna/web typecheck && cargo fmt --all -- --check && cargo clippy --locked --workspace --all-targets --target wasm32-unknown-unknown -- -D warnings && cargo test --locked --workspace",
+    "format:check": "prettier --check .",
+    "test:app": "pnpm build:web && node --test scripts/app.test.mjs"
+  },
+  "devDependencies": {
+    "prettier": "3.10.3",
+    "wrangler": "4.177.0"
+  }
+}
