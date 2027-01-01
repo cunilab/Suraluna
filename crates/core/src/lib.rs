@@ -1,3 +1,7 @@
+pub mod address;
+pub mod content;
+pub mod guest;
+
 use chrono::{DateTime, Days, Months, NaiveDate, TimeDelta};
 
 pub const PRICE_IDR: u32 = 149_000;
