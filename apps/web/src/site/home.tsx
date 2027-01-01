@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Header } from "@/site/header";
 import { buttonClass } from "@/components/ui/button";
 import { pathFor, type Language } from "@/site/language";
@@ -35,13 +34,9 @@ export function Home({ language }: { language: Language }) {
               {t.lead}
             </p>
             <div className="mt-7">
-              <Link
-                href={pathFor("/create", language)}
-                prefetch={false}
-                className={buttonClass}
-              >
+              <a href={pathFor("/create", language)} className={buttonClass}>
                 {t.create}
-              </Link>
+              </a>
             </div>
           </div>
         </section>

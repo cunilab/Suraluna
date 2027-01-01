@@ -10,6 +10,7 @@ import {
   saveInvitation,
   type Answer,
   type PrivateLink,
+  type StoredInvitation,
 } from "@/invitations/api";
 import {
   clearDraft,
@@ -49,10 +50,15 @@ export function useInvitation(mode: "new" | "edit") {
   const pendingKey = useRef("");
   const edits = useRef(0);
 
-  function restore(draft: Draft) {
+  /** `published` is set once guests have the address, which then stays. */
+  function restore(draft: Draft, published?: StoredInvitation) {
     setContent(draft.content);
-    setAddress(draft.address);
-    setAddressTyped(draft.addressTyped);
+    if (!published) {
+      setAddress(draft.address);
+      setAddressTyped(draft.addressTyped);
+    } else if (draft.address !== published.address) {
+      setErrors({ address: { code: "address_fixed" } });
+    }
     setRevision(draft.revision);
     pendingKey.current = draft.pendingKey ?? "";
     setDirty(true);
@@ -86,7 +92,7 @@ export function useInvitation(mode: "new" | "edit") {
       setConflict(false);
       setSaved("");
       setDirty(false);
-      if (draft) restore(draft);
+      if (draft) restore(draft, invitation.end_date ? invitation : undefined);
       setLoad("ready");
     } catch {
       if (startedAt === undefined) setLoad("failed");
@@ -171,6 +177,21 @@ export function useInvitation(mode: "new" | "edit") {
     document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }
 
+  /** Published since the form was loaded: takes back the address guests have. */
+  async function takePublishedAddress(from: PrivateLink) {
+    try {
+      const { status, invitation } = await readInvitation(from);
+      if (status !== 200) return setProblem(t.broken);
+      setAddress(invitation.address);
+      setSavedAddress(invitation.address);
+      // It no longer follows the names.
+      setAddressTyped(true);
+      setEndDate(invitation.end_date);
+    } catch {
+      setProblem(t.lost);
+    }
+  }
+
   async function save(overwrite = false) {
     if (saving) return;
     setProblem("");
@@ -183,6 +204,7 @@ export function useInvitation(mode: "new" | "edit") {
     setSaving(true);
     const startedAt = edits.current;
     const body = { address, content };
+    let used = link;
     let answer: Answer;
     try {
       if (link) {
@@ -200,6 +222,7 @@ export function useInvitation(mode: "new" | "edit") {
           body,
           pendingKey.current,
           (created, result, from) => {
+            used = created;
             pendingKey.current = "";
             setLink(created);
             setRevision(from);
@@ -227,6 +250,9 @@ export function useInvitation(mode: "new" | "edit") {
       }
     } else if (answer.status === 422 && answer.fields) {
       showErrors(answer.fields);
+      if (answer.fields.address?.code === "address_fixed") {
+        await takePublishedAddress(used!);
+      }
     } else if (answer.error === "address_taken") {
       showErrors({ address: { code: "address_taken" } });
       setSuggestion(answer.suggestion ?? "");

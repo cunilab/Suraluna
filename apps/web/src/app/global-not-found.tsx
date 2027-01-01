@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { siteMetadata } from "@/site/metadata";
 import { siteMessages } from "@/site/messages";
 import "./globals.css";
@@ -20,13 +19,9 @@ export default function NotFound() {
             <p lang="en" className="mt-1 text-muted-foreground">
               {`${siteMessages.en.notFound.heading}.`}
             </p>
-            <Link
-              href="/"
-              prefetch={false}
-              className="mt-6 inline-block text-primary underline"
-            >
+            <a href="/" className="mt-6 inline-block text-primary underline">
               {t.home}
-            </Link>
+            </a>
           </div>
         </main>
       </body>
