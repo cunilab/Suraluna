@@ -1,0 +1,11 @@
+[workspace]
+members = ["apps/api", "crates/core", "crates/store"]
+resolver = "3"
+
+[workspace.dependencies]
+worker = { version = "0.10.0", features = ["d1"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
