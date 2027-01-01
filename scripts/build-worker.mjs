@@ -29,6 +29,8 @@ if (
     "--version",
     version,
     "--locked",
+    "--jobs",
+    "4",
     "--root",
     toolRoot,
   ]);
