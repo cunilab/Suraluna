@@ -7,7 +7,7 @@
     "node": "^24.0.0 || ^26.0.0"
   },
   "scripts": {
-    "dev": "node scripts/admin.mjs init && pnpm build:web && pnpm worker d1 migrations apply DB --local --force && pnpm worker dev --local",
+    "dev": "node scripts/admin.mjs init && pnpm build:web && pnpm worker d1 migrations apply DB --local --force && pnpm worker dev --local --log-level warn",
     "pay": "node scripts/admin.mjs pay",
     "worker": "wrangler --cwd=apps/api",
     "build:web": "pnpm --filter @suraluna/web build",

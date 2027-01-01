@@ -200,7 +200,7 @@ test("payments", async (t) => {
   );
 
   await t.test(
-    "rolls back a failed payment and keeps private values out of application logs",
+    "rolls back a failed payment and keeps private values out of captured logs",
     async () => {
       server.clearLogs();
       const page = await draft("private-log");
@@ -224,12 +224,9 @@ test("payments", async (t) => {
       await checkJson(await read(page.link), 200);
       await checkHtml(await guest("private-log"), 200);
 
-      // The Worker's own lines. The local server also lists request paths,
-      // which hold a page address or, for the owner, a page code.
       const logs = server
         .getLogs()
         .map((entry) => entry.message)
-        .filter((message) => !/\] (GET|POST|PUT|HEAD) /.test(message))
         .join("\n");
       assert.match(logs, /Request failed \(\w+\)/);
       for (const value of [

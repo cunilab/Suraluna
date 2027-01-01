@@ -49,9 +49,10 @@ If your local database already applied an earlier version of migration
 `0003` on this branch, recreate that local database before running
 `pnpm dev`. A database from step 2 can still be upgraded in place.
 
-Wrangler's local request logs include guest addresses and the invitation
-codes in admin paths. Use invented data locally. The privacy test checks
-the application's log messages with Wrangler's request lines filtered out.
+The dev command runs Wrangler at warning level to keep request paths out of
+its terminal output. Wrangler's debug tools can still show guest addresses
+and the invitation codes in admin paths, so use invented data locally. The
+privacy test checks every message captured by the Wrangler test harness.
 Before going online, disable [Cloudflare invocation logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/)
 with `observability.logs.invocation_logs = false` and keep request URLs and
 authorization headers out of any access logs, traces and log exports.
