@@ -39,6 +39,34 @@ Run `pnpm check` for formatting, linting, types and Rust tests. Run
 `pnpm test:app` to build and test the real Worker with an isolated local
 database.
 
+## Local wedding pages
+
+With `pnpm dev` running, make a draft and confirm a payment from a second terminal.
+
+```sh
+pnpm draft
+pnpm pay <code> <transaction-number>
+```
+
+Use the code from `pnpm draft`. Confirm only after you see the Rp149,000 payment in
+GoPay. The payment command prints the end date. A transaction number can be used
+once, and retrying it for the same page returns its original end date.
+
+The dev command creates `apps/api/.dev.vars` with a random `ADMIN_TOKEN` when the
+file is missing. The commands read the token from that file. Direct admin
+requests need the token as an `Authorization: Bearer` header. Use a random token
+of 32 to 256 visible ASCII characters.
+
+Confirmation publishes the draft for three calendar months. The page stays
+online through its entire end date in Jakarta time. Renewing an online page
+adds three months to its end date. Renewing a closed page starts three months
+from the confirmation date.
+
+`GET /api/pages/{code}` returns the end date for online pages, 410 for closed
+pages, and 404 for drafts, deleted pages and unknown codes. After 30 full days
+following the end date or last draft change, the page is due for removal. The
+daily cleanup runs at midnight in Jakarta and keeps payment receipts.
+
 ## Rights
 
 The Suraluna name, logo, rabbit and drawings are not free to reuse. All rights reserved.
