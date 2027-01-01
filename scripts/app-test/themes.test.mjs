@@ -21,10 +21,10 @@ test("themes", async (t) => {
       c.first.name = c.first.place = c.first.address = attack;
       c.second = { ...c.first, place: `${attack}'`, date: "2027-06-13" };
     });
-    const page = await draft("serangan", content);
+    const page = await draft("attack", content);
     await checkJson(await pay(page.code, "attack-1"), 200);
     for (const html of [
-      await checkHtml(await guest("serangan"), 200),
+      await checkHtml(await guest("attack"), 200),
       await checkHtml(await preview(page.link), 200),
     ]) {
       assert.ok(!html.includes("<script>"));
@@ -36,7 +36,7 @@ test("themes", async (t) => {
     for (const field of ["date", "start", "end", "map"]) {
       const result = await checkJson(
         await create(
-          "serangan-2",
+          "attack-2",
           wedding((c) => (c.first[field] = attack)),
         ),
         422,
@@ -48,7 +48,7 @@ test("themes", async (t) => {
       assert.deepEqual(Object.keys(result.fields), ["address"]);
     }
     const zone = wedding((c) => (c.zone = attack));
-    assert.deepEqual(await checkJson(await create("serangan-3", zone), 400), {
+    assert.deepEqual(await checkJson(await create("attack-3", zone), 400), {
       error: "invalid_json",
     });
   });
@@ -63,7 +63,7 @@ test("themes", async (t) => {
     ]) {
       const result = await checkJson(
         await create(
-          "peta-salah",
+          "bad-map",
           wedding((c) => (c.first.map = map)),
         ),
         422,
@@ -72,7 +72,7 @@ test("themes", async (t) => {
     }
     const map = "https://maps.app.goo.gl/AbC123?g_st=iw&utm=1";
     const page = await draft(
-      "peta-benar",
+      "good-map",
       wedding((c) => (c.first.map = map)),
     );
     const html = await checkHtml(await preview(page.link), 200);
@@ -80,14 +80,14 @@ test("themes", async (t) => {
   });
 
   await t.test("keeps the guest page light", async () => {
-    const page = await draft("ringan");
+    const page = await draft("lightweight");
     await checkJson(await pay(page.code, "light-1"), 200);
     const size = async (path) => {
       const response = await fetch(at(path));
       assert.equal(response.status, 200, path);
       return (await response.arrayBuffer()).byteLength;
     };
-    const html = await checkHtml(await guest("ringan"), 200);
+    const html = await checkHtml(await guest("lightweight"), 200);
     const css = await (await fetch(at("/themes/garden/fonts.css"))).text();
     const linked = [...html.matchAll(/(?:href|src)="(\/[^"#]+)"/g)].map(
       (match) => match[1],
@@ -118,8 +118,8 @@ test("themes", async (t) => {
   await t.test(
     "answers drafts, deleted pages and unknown paths with one 404",
     async () => {
-      await draft("masih-draf");
-      const deleted = await draft("sudah-hapus");
+      await draft("still-draft");
+      const deleted = await draft("already-gone");
       await checkJson(await pay(deleted.code, "gone-1"), 200);
       await setEnd(deleted.code, daysAfter(today, -31));
 
@@ -134,7 +134,7 @@ test("themes", async (t) => {
           body: await response.text(),
         };
       };
-      const unknown = await answer("/tidak-ada");
+      const unknown = await answer("/nobody-here");
       assert.equal(unknown.status, 404);
       assert.match(unknown.headers["content-type"], /^text\/html\b/);
       assert.equal(unknown.headers["cache-control"], "no-store");
@@ -146,15 +146,15 @@ test("themes", async (t) => {
       assert.match(unknown.body, /Halaman tidak ditemukan/);
       assert.match(unknown.body, /<p lang="en"[^>]*>Page not found\./);
       for (const path of [
-        "/masih-draf",
-        "/sudah-hapus",
-        "/tidak/ada",
-        "/Masih-Draf",
+        "/still-draft",
+        "/already-gone",
+        "/nobody/here",
+        "/Still-Draft",
         "/x",
       ]) {
         assert.deepEqual(await answer(path), unknown, path);
       }
-      const browser = await navigate(at("/masih-draf"));
+      const browser = await navigate(at("/still-draft"));
       assert.equal(browser.status, 404);
       assert.equal(browser.body, unknown.body);
     },

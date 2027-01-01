@@ -89,7 +89,7 @@ export async function startApp(t, { migrate = true } = {}) {
     preview: (link) => api("/api/invitations/preview", { link }),
     guest: (path) => fetch(at(`/${path}`), { redirect: "manual" }),
     /** A saved draft with its private link. */
-    async draft(address = `uji-${attempt().slice(0, 12)}`, content) {
+    async draft(address = `test-${attempt().slice(0, 12)}`, content) {
       const saved = await checkJson(await create(address, content), 201);
       assert.match(saved.code, codePattern);
       assert.match(saved.key, /^[0-9a-f]{32}$/);

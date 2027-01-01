@@ -39,7 +39,7 @@ test("payments", async (t) => {
   await t.test("has no admin route for drafts any more", async () => {
     for (const path of [
       "/api",
-      "/api/tidak-ada",
+      "/api/nobody-here",
       "/api/admin/pages",
       `/api/pages/${unknownCode}`,
     ]) {
@@ -51,8 +51,8 @@ test("payments", async (t) => {
   await t.test(
     "publishes once per payment and extends for distinct concurrent payments",
     async () => {
-      const page = await draft("lunas");
-      const other = await draft("lunas-lain");
+      const page = await draft("paid");
+      const other = await draft("paid-other");
       const code = page.code;
 
       const earliest = Date.now();
@@ -164,7 +164,7 @@ test("payments", async (t) => {
     "rolls back a failed payment and logs nothing private",
     async () => {
       server.clearLogs();
-      const page = await draft("log-rahasia");
+      const page = await draft("private-log");
       await db
         .prepare(
           `CREATE TRIGGER reject_test_update BEFORE UPDATE OF end_date ON invitations
@@ -183,7 +183,7 @@ test("payments", async (t) => {
       }
       await checkJson(await pay(page.code, "test-retry"), 200);
       await checkJson(await read(page.link), 200);
-      await checkHtml(await guest("log-rahasia"), 200);
+      await checkHtml(await guest("private-log"), 200);
 
       // The Worker's own lines. The local server also lists request paths,
       // which hold a page address or, for the owner, a page code.
@@ -197,7 +197,7 @@ test("payments", async (t) => {
         page.code,
         page.key,
         "Raka",
-        "log-rahasia",
+        "private-log",
         token,
         "test-retry",
         "forced test failure",
@@ -210,21 +210,21 @@ test("payments", async (t) => {
   await t.test(
     "closes and hides overdue pages before cron and sweeps twice safely",
     async () => {
-      const page = await draft("masa-habis");
+      const page = await draft("time-over");
       const code = page.code;
-      const oldDraft = (await draft("draf-lama")).code;
-      const keptDraft = (await draft("draf-baru")).code;
-      const keptClosed = (await draft("baru-tutup")).code;
+      const oldDraft = (await draft("old-draft")).code;
+      const keptDraft = (await draft("new-draft")).code;
+      const keptClosed = (await draft("just-closed")).code;
       const original = await checkJson(await pay(code, "test-life"), 200);
       await setEnd(code, daysAfter(today, -2));
-      await checkHtml(await guest("masa-habis"), 410);
+      await checkHtml(await guest("time-over"), 410);
       const reopened = await checkJson(await pay(code, "test-reopen"), 200);
       const saved = await receipt("test-reopen");
       assert.equal(
         reopened.end_date,
         threeMonthsAfter(jakartaDay(saved.confirmed_at_ms)),
       );
-      await checkHtml(await guest("masa-habis"), 200);
+      await checkHtml(await guest("time-over"), 200);
 
       await setEnd(code, daysAfter(today, -31));
       await setChanged(oldDraft, daysAfter(today, -31));
@@ -268,7 +268,7 @@ test("payments", async (t) => {
     "renewals racing cleanup keep the page and receipt together",
     async () => {
       for (let round = 0; round < 6; round++) {
-        const { code } = await draft(`balapan-${round}`);
+        const { code } = await draft(`race-${round}`);
         const transaction = `test-cleanup-race-${round}`;
         const raceDay = jakartaDay();
         await setEnd(code, daysAfter(raceDay, -30));

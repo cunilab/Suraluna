@@ -249,7 +249,7 @@ test("invitations", async (t) => {
       assert.equal(online.state, "online");
       assert.equal(online.end_date, paid.end_date);
       const refused = await checkJson(
-        await save(page.link, online.revision, "raka-baru", changed),
+        await save(page.link, online.revision, "raka-renamed", changed),
         422,
       );
       assert.deepEqual(Object.keys(refused.fields), ["address"]);
@@ -351,12 +351,12 @@ test("invitations", async (t) => {
     }
 
     const oneWord = wedding((c) => (c.bride.full = "a".repeat(25)));
-    const refused = await checkJson(await create("satu-kata", oneWord), 422);
-    assert.deepEqual(refused.fields, check(oneWord, "satu-kata"));
+    const refused = await checkJson(await create("one-word", oneWord), 422);
+    assert.deepEqual(refused.fields, check(oneWord, "one-word"));
     for (const bad of ["\u0000", "\u202e", "\u200b", "\n"]) {
       const result = await checkJson(
         await create(
-          "karakter",
+          "characters",
           wedding((c) => (c.groom.call = `Ra${bad}ka`)),
         ),
         422,
@@ -367,7 +367,7 @@ test("invitations", async (t) => {
 
   await t.test("reads strict JSON only, with a size limit", async () => {
     const good = JSON.stringify({
-      address: "ketat",
+      address: "strict-body",
       attempt: attempt(),
       content: wedding(),
     });
@@ -420,7 +420,7 @@ test("invitations", async (t) => {
     assert.deepEqual(await checkJson(streamed, 413), {
       error: "body_too_large",
     });
-    await draft("ketat");
+    await draft("strict-body");
     const method = await api("/api/invitations", { method: "DELETE" });
     assert.equal(method.headers.get("allow"), "GET, POST, PUT");
     await checkJson(method, 405);
@@ -484,7 +484,7 @@ test("invitations", async (t) => {
 
   await t.test("gives one address to one of simultaneous saves", async () => {
     const results = await Promise.all(
-      Array.from({ length: 5 }, () => create("rebutan")),
+      Array.from({ length: 5 }, () => create("contested")),
     );
     assert.deepEqual(
       results.map((response) => response.status).sort(),
@@ -493,7 +493,7 @@ test("invitations", async (t) => {
     await Promise.all(results.map((response) => response.text()));
     const { count } = await db
       .prepare(
-        "SELECT COUNT(*) AS count FROM invitations WHERE address = 'rebutan'",
+        "SELECT COUNT(*) AS count FROM invitations WHERE address = 'contested'",
       )
       .first();
     assert.equal(count, 1);
@@ -501,9 +501,15 @@ test("invitations", async (t) => {
 
   await t.test("repeats a first save whose answer was lost", async () => {
     const once = attempt();
-    const first = await checkJson(await create("ulang", wedding(), once), 201);
+    const first = await checkJson(
+      await create("repeated", wedding(), once),
+      201,
+    );
     const changed = wedding((c) => (c.groom.call = "Rakha"));
-    const second = await checkJson(await create("ulang", changed, once), 201);
+    const second = await checkJson(
+      await create("repeated", changed, once),
+      201,
+    );
     assert.equal(second.code, first.code);
     assert.notEqual(second.key, first.key);
     assert.equal(second.revision, 1);
@@ -519,8 +525,8 @@ test("invitations", async (t) => {
   });
 
   await t.test("answers a wrong key like an unknown page", async () => {
-    const page = await draft("rahasia");
-    const other = await draft("rahasia-lain");
+    const page = await draft("private");
+    const other = await draft("private-other");
     for (const link of [
       `${page.code}.${"0".repeat(32)}`,
       `${page.code}.${other.key}`,
@@ -532,31 +538,34 @@ test("invitations", async (t) => {
       for (const response of [
         await read(link),
         await preview(link),
-        await save(link, 0, "dicuri"),
+        await save(link, 0, "stolen"),
       ]) {
         assert.deepEqual(await checkJson(response, 404), notFound, link);
       }
     }
-    assert.equal((await row(page.code)).address, "rahasia");
+    assert.equal((await row(page.code)).address, "private");
     assert.equal((await row(page.code)).revision, 0);
   });
 
   await t.test("does not let an old tab overwrite newer content", async () => {
-    const page = await draft("dua-tab");
+    const page = await draft("two-tabs");
     const named = (call) => wedding((c) => (c.groom.call = call));
-    await checkJson(await save(page.link, 0, "dua-tab", named("Baru")), 200);
+    await checkJson(await save(page.link, 0, "two-tabs", named("Newer")), 200);
     await setChanged(page.code, daysAfter(today, -3));
     assert.deepEqual(
-      await checkJson(await save(page.link, 0, "dua-tab", named("Lama")), 409),
+      await checkJson(
+        await save(page.link, 0, "two-tabs", named("Older")),
+        409,
+      ),
       { error: "conflict" },
     );
     let current = await checkJson(await read(page.link), 200);
-    assert.equal(current.content.groom.call, "Baru");
+    assert.equal(current.content.groom.call, "Newer");
     assert.equal((await row(page.code)).last_changed_on, daysAfter(today, -3));
 
     const pair = await Promise.all([
-      save(page.link, 1, "dua-tab", named("Satu")),
-      save(page.link, 1, "dua-tab", named("Dua")),
+      save(page.link, 1, "two-tabs", named("First")),
+      save(page.link, 1, "two-tabs", named("Second")),
     ]);
     assert.deepEqual(
       pair.map((response) => response.status).sort(),
