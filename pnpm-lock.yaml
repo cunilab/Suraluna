@@ -194,6 +194,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@fontsource/cormorant-garamond':
+        specifier: 6.0.2
+        version: 6.0.2
       '@fontsource/figtree':
         specifier: 6.0.1
         version: 6.0.1
@@ -578,6 +581,9 @@ packages:
   '@eslint/plugin-kit@0.4.1':
     resolution: {integrity: sha512-43/qtrDUokr7LJqoF2c3+RInu/t4zfrpYdoSDfYyhg52rwLV6TnOvdG4fXm7IkSB3wErkcmJS9iEhjVtOSEjjA==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
+
+  '@fontsource/cormorant-garamond@6.0.2':
+    resolution: {integrity: sha512-z+hNc03PJWWP/XQq663NWtdOQn+toDbSsCsDbblaT4DojPBrMduYjX8JGeeMcswbmuuYrlFlllAYIufMKeo1cQ==}
 
   '@fontsource/figtree@6.0.1':
     resolution: {integrity: sha512-FvXGVw2Ue4GK0yrm5UTNtlyJ08qYi5OQIzj6jpVBXi33CPnSFzvWaBBUmdA8CEjrVsOANd2UJ7QSmzTLnQJtrA==}
@@ -3069,6 +3075,8 @@ snapshots:
     dependencies:
       '@eslint/core': 0.17.0
       levn: 0.4.1
+
+  '@fontsource/cormorant-garamond@6.0.2': {}
 
   '@fontsource/figtree@6.0.1': {}
 

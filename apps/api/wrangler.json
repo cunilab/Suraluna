@@ -6,16 +6,21 @@
   "workers_dev": false,
   "preview_urls": false,
   "send_metrics": false,
-  "dev": { "ip": "127.0.0.1", "port": 8787 },
+  "dev": {
+    "ip": "127.0.0.1",
+    "port": 8787
+  },
   "build": {
     "command": "node ../../scripts/build-worker.mjs",
     "cwd": ".",
     "watch_dir": ["src", "../../crates/core/src", "../../crates/store/src"]
   },
-  "triggers": { "crons": ["0 17 * * *"] },
+  "triggers": {
+    "crons": ["0 17 * * *"]
+  },
   "assets": {
     "directory": "../web/out",
-    "not_found_handling": "404-page",
+    "binding": "ASSETS",
     "run_worker_first": ["/api", "/api/*"]
   },
   "d1_databases": [

@@ -3,6 +3,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { parseEnv } from "node:util";
 
 const varsFile = new URL("../apps/api/.dev.vars", import.meta.url);
+const origin = "http://127.0.0.1:8787";
 const [command, ...args] = process.argv.slice(2);
 
 async function initialize() {
@@ -20,7 +21,7 @@ async function initialize() {
   }
 }
 
-async function submit(path, body) {
+async function pay(code, transaction_number) {
   const contents = await readFile(varsFile, "utf8").catch((error) => {
     if (error.code === "ENOENT") throw new Error("Run pnpm dev first.");
     throw error;
@@ -29,15 +30,18 @@ async function submit(path, body) {
   if (!token)
     throw new Error("ADMIN_TOKEN is missing from apps/api/.dev.vars.");
 
-  const response = await fetch(`http://127.0.0.1:8787/api/admin/pages${path}`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
+  const response = await fetch(
+    `${origin}/api/admin/invitations/${encodeURIComponent(code)}/payments`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ transaction_number }),
+      redirect: "error",
     },
-    body: JSON.stringify(body),
-    redirect: "error",
-  });
+  );
   const result = await response.json();
   if (!response.ok) {
     throw new Error(`Request failed (${response.status} ${result.error}).`);
@@ -48,19 +52,13 @@ async function submit(path, body) {
 try {
   if (command === "init" && args.length === 0) {
     await initialize();
-  } else if (command === "draft" && args.length === 0) {
-    const { code } = await submit("", {});
-    console.log(code);
   } else if (command === "pay" && args.length === 2) {
-    const [code, transaction_number] = args;
-    const { end_date } = await submit(`/${encodeURIComponent(code)}/payments`, {
-      transaction_number,
-    });
+    const { end_date, address } = await pay(...args);
     console.log(end_date);
+    // A removed invitation keeps its receipt but no longer has an address.
+    if (address) console.log(`${origin}/${address}`);
   } else {
-    throw new Error(
-      "Usage: pnpm draft or pnpm pay <code> <transaction-number>",
-    );
+    throw new Error("Usage: pnpm pay <code> <transaction-number>");
   }
 } catch (error) {
   console.error(error.message);

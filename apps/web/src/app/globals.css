@@ -1,0 +1,34 @@
+@import "tailwindcss";
+@import "../../../../brand/tokens.css";
+@import "@fontsource/quicksand/latin-700.css";
+@import "@fontsource/figtree/latin-400.css";
+
+:root {
+  --background: var(--sl-background);
+  --foreground: var(--sl-text);
+  --muted-foreground: var(--sl-text-soft);
+  --primary: var(--sl-button);
+  --primary-foreground: var(--sl-button-text);
+  --card: var(--sl-surface);
+  --border: var(--sl-line);
+  --field-line: var(--sl-field-line);
+  --warning: var(--sl-warning);
+  --error: var(--sl-error);
+  --success: var(--sl-success);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-card: var(--card);
+  --color-border: var(--border);
+  --color-field-line: var(--field-line);
+  --color-warning: var(--warning);
+  --color-error: var(--error);
+  --color-success: var(--success);
+  --font-sans: "Figtree", system-ui, sans-serif;
+  --font-heading: "Quicksand", system-ui, sans-serif;
+}

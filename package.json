@@ -7,14 +7,13 @@
     "node": "^24.0.0 || ^26.0.0"
   },
   "scripts": {
-    "dev": "node scripts/admin.mjs init && pnpm build:web && pnpm worker d1 migrations apply DB --local --force && pnpm worker dev --local",
-    "draft": "node scripts/admin.mjs draft",
+    "dev": "node scripts/admin.mjs init && pnpm build:web && pnpm worker d1 migrations apply DB --local --force && pnpm worker dev --local --log-level warn",
     "pay": "node scripts/admin.mjs pay",
     "worker": "wrangler --cwd=apps/api",
     "build:web": "pnpm --filter @suraluna/web build",
-    "check": "pnpm format:check && pnpm --filter @suraluna/web lint && pnpm --filter @suraluna/web typecheck && cargo fmt --all -- --check && cargo clippy --locked --workspace --all-targets --target wasm32-unknown-unknown -- -D warnings && cargo test --locked --workspace",
+    "check": "pnpm format:check && node --test \"scripts/checks/*.test.mjs\" && pnpm --filter @suraluna/web lint && pnpm --filter @suraluna/web typecheck && cargo fmt --all -- --check && cargo clippy --locked --workspace --all-targets --target wasm32-unknown-unknown -- -D warnings && cargo test --locked --workspace",
     "format:check": "prettier --check .",
-    "test:app": "pnpm build:web && node scripts/build-worker.mjs && node --test scripts/app.test.mjs"
+    "test:app": "pnpm build:web && node scripts/build-worker.mjs && node --test --test-concurrency=4 \"scripts/app-test/*.test.mjs\""
   },
   "devDependencies": {
     "prettier": "3.10.3",

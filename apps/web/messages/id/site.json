@@ -1,0 +1,20 @@
+{
+  "title": "Suraluna",
+  "description": "Buat halaman undangan pernikahan dan bagikan tautannya.",
+  "otherLanguage": "English",
+  "home": {
+    "label": "Suraluna, beranda",
+    "heading": "Mau kirim apa hari ini?",
+    "lead": "Buat halaman undangan pernikahan, lalu bagikan tautannya kepada tamu Anda.",
+    "create": "Buat undangan"
+  },
+  "notFound": {
+    "heading": "Halaman tidak ditemukan",
+    "text": "Periksa tautan Anda atau kembali ke beranda.",
+    "home": "Kembali ke beranda"
+  },
+  "copy": {
+    "copied": "Tersalin",
+    "failed": "Tidak bisa menyalin otomatis. Tekan lama tautan di atas, lalu salin."
+  }
+}

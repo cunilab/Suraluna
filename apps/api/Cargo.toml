@@ -14,7 +14,7 @@ serde_json = "1"
 subtle = { version = "2.6.1", default-features = false }
 suraluna-core = { path = "../../crates/core" }
 suraluna-store = { path = "../../crates/store" }
-web-sys = { version = "0.3", features = ["Crypto", "WorkerGlobalScope"] }
+web-sys = { version = "0.3", features = ["Crypto", "SubtleCrypto", "WorkerGlobalScope"] }
 worker.workspace = true
 
 [package.metadata.wasm-pack.profile.release]

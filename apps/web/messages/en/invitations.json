@@ -1,0 +1,125 @@
+{
+  "createTitle": "Create an invitation – Suraluna",
+  "editTitle": "Edit your invitation – Suraluna",
+  "heading": {
+    "saved": "Your invitation",
+    "create": "Create an invitation",
+    "edit": "Edit your invitation"
+  },
+  "noScript": "To fill in this page, turn on JavaScript in your browser.",
+  "loading": "Loading the page…",
+  "retry": "Try again",
+  "createNew": "Create an invitation",
+  "changeContent": "Edit the content",
+  "unavailable": {
+    "noLink": "This link is not complete. Open the private link you saved, exactly as it was.",
+    "unknown": "This link is not known. Check your private link again. The page may have been removed.",
+    "closed": "This page is closed, so it can no longer be edited.",
+    "failed": "The page could not be loaded. Check your connection, then try again."
+  },
+  "lost": "The connection failed. What you typed is still here. Try saving again.",
+  "broken": "Sorry, something went wrong. Please try again.",
+  "checkMarked": "Check the marked fields.",
+  "created": "Your page is saved.",
+  "updated": "Your changes are saved.",
+  "save": {
+    "first": "Save the page",
+    "changes": "Save changes",
+    "busy": "Saving…"
+  },
+  "conflict": {
+    "text": "This page was changed in another tab or device, so what is in this tab is not saved yet.",
+    "useLatest": "Use the latest version",
+    "overwrite": "Overwrite with this",
+    "note": "“Use the latest version” replaces what is in this tab."
+  },
+  "optional": "(optional)",
+  "language": {
+    "legend": "Invitation language",
+    "hint": "For the fixed texts, dates and times on the invitation. What you type is not translated.",
+    "id": "Bahasa Indonesia",
+    "en": "English"
+  },
+  "wedding": {
+    "groom": {
+      "title": "Groom",
+      "parentsHint": "For example: First son of Mr … & Mrs …"
+    },
+    "bride": {
+      "title": "Bride",
+      "parentsHint": "For example: Second daughter of Mr … & Mrs …"
+    },
+    "person": { "call": "Nickname", "full": "Full name", "parents": "Parents" },
+    "firstEvent": "First event",
+    "firstEventNote": "This event is shown on the cover and in the countdown.",
+    "secondEvent": "Second event",
+    "addSecondEvent": "Add a second event",
+    "removeSecondEvent": "Remove the second event",
+    "samePlace": "Use the same place",
+    "zone": "Time zone",
+    "beforeDay": ", before your wedding day ({date}).",
+    "event": {
+      "name": "Event name",
+      "date": "Date",
+      "start": "Starts at",
+      "end": "Ends at",
+      "endHint": "Empty means no set end. A time earlier than the start is on the next day.",
+      "place": "Place name",
+      "placePlaceholder": "Hall, house or mosque",
+      "address": "Place address",
+      "map": "Google Maps link",
+      "mapHint": "Copy it from the Share button in Google Maps. Without a link, guests get a search for the place name and address. At most {max} characters."
+    },
+    "eventNames": [
+      "Akad Nikah",
+      "Pemberkatan",
+      "Resepsi",
+      "Upacara Adat",
+      "Ngunduh Mantu"
+    ]
+  },
+  "address": {
+    "title": "Page address",
+    "label": "Name in the address",
+    "example": "your-names",
+    "guestsOpen": "Guests open {url}.",
+    "fixed": "It cannot be changed because guests already have the link.",
+    "changeable": "You can change it until the page is published.",
+    "use": "Use {address}"
+  },
+  "saved": {
+    "keepTitle": "Keep this link",
+    "keepText": "Only this link can change the page. There is no login yet, so a lost link cannot be replaced. Do not share it with guests.",
+    "privateLabel": "Private link to edit the page",
+    "copyPrivate": "Copy link",
+    "publishedUntil": "Your page is published until {date}.",
+    "share": "Share this address with your guests.",
+    "guestLabel": "Address for guests",
+    "copyGuest": "Copy address",
+    "draft": "This page is still a draft and guests cannot see it. A draft that is not changed for 30 days is removed.",
+    "laterAddress": "Address for guests once published:"
+  },
+  "preview": {
+    "title": "Preview",
+    "note": "This is how guests will see the saved page.",
+    "failed": "The preview could not be loaded.",
+    "reload": "Load again",
+    "frame": "Preview of the invitation page"
+  },
+  "errors": {
+    "required": "Fill in this field.",
+    "forbidden_character": "Some characters cannot be used. Type this field again.",
+    "one_line": "Write this on one line.",
+    "too_long": "At most {max} characters.",
+    "word_too_long": "One word can be at most {max} characters.",
+    "too_many_lines": "At most {max} lines.",
+    "invalid_date": "Choose a valid date.",
+    "invalid_time": "Choose a valid time.",
+    "end_equals_start": "The end time must differ from the start time, or leave it empty.",
+    "invalid_map_link": "Use a Google Maps link that starts with https://, or leave it empty.",
+    "address_format": "Use 3 to 50 small letters, numbers or hyphens. Start and end with a letter or number.",
+    "address_reserved": "This address is used by the system. Choose another one.",
+    "address_fixed": "The address cannot be changed once the page is published.",
+    "address_taken": "This address is already taken. Choose another one."
+  }
+}
