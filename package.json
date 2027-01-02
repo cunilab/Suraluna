@@ -7,7 +7,7 @@
     "node": "^24.0.0 || ^26.0.0"
   },
   "scripts": {
-    "dev": "node scripts/admin.mjs init && pnpm build:web && pnpm worker d1 migrations apply DB --local --force && node scripts/dev.mjs",
+    "dev": "node scripts/dev-check.mjs && node scripts/admin.mjs init && pnpm build:web && pnpm worker d1 migrations apply DB --local --force && node scripts/dev.mjs",
     "pay": "node scripts/admin.mjs pay",
     "contract": "cargo test --locked -q -p suraluna-core write_contract -- --ignored",
     "worker": "wrangler --cwd=apps/api",

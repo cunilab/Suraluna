@@ -40,11 +40,21 @@ function ask({ port, host, path }) {
   });
 }
 
-/** False after `limit` milliseconds, or as soon as `stopped` says so. */
-export async function waitUntilReady(app, limit, stopped = () => false) {
+/**
+ * False after `limit` milliseconds, or as soon as `stopped` says so. Nobody is
+ * asked before `listening` says that the server started here has the port.
+ */
+export async function waitUntilReady(
+  app,
+  limit,
+  stopped = () => false,
+  listening = () => true,
+) {
   const end = Date.now() + limit;
   while (!stopped() && Date.now() < end) {
-    const answer = await ask(app);
+    const answer = listening() && (await ask(app));
+    // A stop may have come while the answer was under way.
+    if (stopped()) break;
     if (answer && app.isReady(answer)) return true;
     await sleep(500);
   }

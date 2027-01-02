@@ -42,6 +42,10 @@ pnpm dev
 | platform   | http://localhost:8787             | customers, owner |
 | invitation | http://`<address>`.localhost:8788 | guests           |
 
+Only one `pnpm dev` runs at a time. It is refused at once when port 8787 or
+8788 is taken, and it holds port 8786 so that two started together cannot both
+go on.
+
 http://localhost:8787/api/health shows the local D1 status. The first run
 fetches the Worker build tools. One Ctrl+C stops both. If an app is not ready after ten
 minutes, or a server ends, both stop and the last line says which. Restart to rebuild the

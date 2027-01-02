@@ -47,3 +47,25 @@ test("waiting ends at the limit, and goes on while a server starts", async (t) =
   const port = await serve(t, () => [requests++ < 2 ? 503 : 200]);
   assert.equal(await waitUntilReady({ ...platform, port }, 10_000), true);
 });
+
+test("nobody is asked before the server started here listens", async (t) => {
+  let asked = 0;
+  const port = await serve(t, () => [(asked++, 200)]);
+  const app = { ...platform, port };
+  const never = () => false;
+  assert.equal(await waitUntilReady(app, 700, never, never), false);
+  assert.equal(asked, 0);
+  let looks = 0;
+  const later = () => ++looks > 1;
+  assert.equal(await waitUntilReady(app, 10_000, never, later), true);
+});
+
+test("an answer that comes after a stop counts for nothing", async (t) => {
+  let stopped = false;
+  const port = await serve(t, () => {
+    stopped = true;
+    return [200];
+  });
+  const app = { ...platform, port };
+  assert.equal(await waitUntilReady(app, 10_000, () => stopped), false);
+});

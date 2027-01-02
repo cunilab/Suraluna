@@ -5,6 +5,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { BASE_HOST } from "../packages/contract/index.ts";
+import { another, claimTurn, takenPorts } from "./dev-ports.mjs";
 import { invitation, platform, waitUntilReady } from "./dev-ready.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -33,7 +34,8 @@ function start(app, { name }, ...options) {
     {
       cwd: path(`apps/${app}/`),
       // Without a terminal to read keys from, Ctrl+C reaches every process.
-      stdio: ["ignore", "inherit", "inherit"],
+      // The channel brings Wrangler's word that this server listens.
+      stdio: ["ignore", "inherit", "inherit", "ipc"],
       // Wrangler's local trace store cannot be shared: it locks the other
       // server out. It would also keep guest host names.
       env: { ...process.env, X_LOCAL_OBSERVABILITY: "false" },
@@ -42,6 +44,11 @@ function start(app, { name }, ...options) {
   server.on("error", () => fail(`Could not start ${name}.`));
   server.on("exit", () => fail(`The server of ${name} stopped.`));
   servers.push(server);
+  let listens = false;
+  server.on("message", (message) => {
+    listens ||= String(message).includes('"DEV_SERVER_READY"');
+  });
+  return () => listens;
 }
 
 function kill(server) {
@@ -77,17 +84,21 @@ process.on("SIGTERM", interrupt);
 process.on("exit", () => failure && console.error(`\npnpm dev: ${failure}`));
 
 /** True once the app is ready; stops everything when it is not in time. */
-async function ready(app) {
-  if (await waitUntilReady(app, seconds * 1000, () => stopping)) return true;
+async function ready(app, listening) {
+  const limit = seconds * 1000;
+  if (await waitUntilReady(app, limit, () => stopping, listening)) return true;
   fail(`No sign that ${app.name} is ready after ${seconds} seconds.`);
   return false;
 }
 
+// The build before this took a while, so the ports are looked at again.
+const refusal = (await claimTurn()) ? await takenPorts() : another;
+if (refusal) fail(refusal);
+
 // One after the other, so that the two builds do not wait for each other.
-start("api", platform);
-if (await ready(platform)) {
-  start("invitation", invitation, "--inspector-port", "0");
-  if (await ready(invitation)) {
+if (!stopping && (await ready(platform, start("api", platform)))) {
+  const listening = start("invitation", invitation, "--inspector-port", "0");
+  if (await ready(invitation, listening)) {
     console.log("Platform: http://localhost:8787");
     console.log(`Invitations: http://<address>.${BASE_HOST}`);
   }
