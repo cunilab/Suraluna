@@ -8,7 +8,7 @@ import {
   RESERVED_ADDRESSES,
 } from "../../packages/contract/index.ts";
 import { daysAfter } from "./days.mjs";
-import { checkHeaders, checkHtml, navigate } from "./responses.mjs";
+import { checkHeaders, checkHtml, checkJson, navigate } from "./responses.mjs";
 import { startApp, startInvitationFiles } from "./start-app.mjs";
 
 const guestFiles = new URL("../../apps/invitation/public/", import.meta.url);
@@ -26,6 +26,7 @@ async function whole(response) {
 test("the invitation app", async (t) => {
   const app = await startApp(t);
   const { at, visit, guest, draft, pay, db, row, setEnd, server } = app;
+  const { create, save } = app;
   const { today, token } = app;
 
   const online = await draft("raka-nadia");
@@ -92,17 +93,97 @@ test("the invitation app", async (t) => {
     }
   });
 
-  await t.test("keeps every reserved name free, also an old one", async () => {
-    // Saved before the name was reserved: the host name still shows nothing.
-    const old = await draft("was-free-once");
-    await (await pay(old.code, "host-3")).text();
+  await t.test("lets an invitation keep a name reserved later", async () => {
+    // Saved before the name was reserved.
+    const reservedLater = async (before, word) => {
+      const saved = await draft(before);
+      await db
+        .prepare("UPDATE invitations SET address = ? WHERE code = ?")
+        .bind(word, saved.code)
+        .run();
+      return saved;
+    };
+    const refused = async (response, code) => {
+      const { fields } = await checkJson(response, 422);
+      assert.equal(fields.address.code, code);
+    };
+
+    const published = await reservedLater("was-free-once", "docs");
+    await (await pay(published.code, "host-3")).text();
+    await checkHtml(await guest("docs"), 200);
+    await checkJson(await save(published.link, 0, "docs"), 200);
+    await refused(await save(published.link, 1, "docs-two"), "address_fixed");
+
+    const unpublished = await reservedLater("was-free-too", "blog");
+    await checkJson(await save(unpublished.link, 0, "blog"), 200);
+    await refused(await save(unpublished.link, 1, "admin"), "address_reserved");
+    await (await pay(unpublished.code, "host-4")).text();
+    await checkHtml(await guest("blog"), 200);
+
+    // A name given up, or never held, is chosen like any other.
+    const moved = await reservedLater("was-free-also", "shop");
+    await checkJson(await save(moved.link, 0, "moved-away"), 200);
+    await refused(await save(moved.link, 1, "shop"), "address_reserved");
+    await refused(await create("api"), "address_reserved");
+  });
+
+  await t.test("gives the one 404 for a reserved name nobody has", async () => {
+    for (const word of RESERVED_ADDRESSES) {
+      if (word === "docs" || word === "blog") continue;
+      assert.deepEqual(await whole(await guest(word)), unknown, word);
+    }
+  });
+
+  await t.test("loads only what guests may see", async () => {
+    // A row that reached the app would fail: its date cannot be read.
+    const hidden = await draft("hidden-draft");
     await db
-      .prepare("UPDATE invitations SET address = 'docs' WHERE code = ?")
-      .bind(old.code)
+      .prepare("UPDATE invitations SET last_changed_on = ? WHERE code = ?")
+      .bind("unreadable", hidden.code)
       .run();
-    for (const word of ["docs", ...RESERVED_ADDRESSES]) {
-      const answer = await whole(await guest(word));
-      assert.deepEqual(answer, unknown, word);
+    assert.deepEqual(await whole(await guest("hidden-draft")), unknown);
+
+    // The last day online, the first closed, the last kept and the first gone.
+    const border = await draft("border-days");
+    await (await pay(border.code, "host-5")).text();
+    for (const [daysAgo, status] of [
+      [0, 200],
+      [1, 410],
+      [30, 410],
+      [31, 404],
+    ]) {
+      await setEnd(border.code, daysAfter(today, -daysAgo));
+      const response = await guest("border-days");
+      assert.equal(response.status, status, `ended ${daysAgo} days ago`);
+      await response.text();
+    }
+  });
+
+  await t.test("takes a method for what it says, not for GET", async () => {
+    // workers-rs reads a method it does not know as GET.
+    const methods = ["PROPFIND", "MKCOL"];
+    for (const method of methods) {
+      const shown = await guest("raka-nadia", "/", { method });
+      assert.equal(shown.status, 405, method);
+      assert.equal(shown.headers.get("allow"), "GET, HEAD");
+      await shown.text();
+
+      const admin = `/api/admin/invitations/${online.code}/payments`;
+      for (const [path, bearer] of [
+        ["/api/health", undefined],
+        ["/api/invitations", online.link],
+        ["/api/invitations/preview", online.link],
+        [admin, token],
+      ]) {
+        const response = await fetch(at(path), {
+          method,
+          headers: bearer && { Authorization: `Bearer ${bearer}` },
+        });
+        assert.equal(response.status, 405, `${method} ${path}`);
+        assert.deepEqual(await response.json(), {
+          error: "method_not_allowed",
+        });
+      }
     }
   });
 
@@ -165,7 +246,7 @@ test("the invitation app", async (t) => {
 
   await t.test("fails safely and keeps names out of the logs", async () => {
     const broken = await draft("broken-content");
-    await (await pay(broken.code, "host-4")).text();
+    await (await pay(broken.code, "host-broken")).text();
     const { content } = await row(broken.code);
     const put = (value) =>
       db
