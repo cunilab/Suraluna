@@ -43,7 +43,8 @@ pnpm dev
 | invitation | http://`<address>`.localhost:8788 | guests           |
 
 http://localhost:8787/api/health shows the local D1 status. The first run
-fetches the Worker build tools. One Ctrl+C stops both. Restart to rebuild the
+fetches the Worker build tools. One Ctrl+C stops both. If an app is not ready after ten
+minutes, or a server ends, both stop and the last line says which. Restart to rebuild the
 static pages or apply new migrations. Browsers find `*.localhost` themselves; a
 tool that does not can send the name in the `Host` header.
 
@@ -100,8 +101,9 @@ first save's answer is lost, retrying recovers the same link. Any changes to
 the saved text go through the usual revision check. Guests open the invitation at its
 own host name, such as `raka-nadia.localhost:8788`: a page the invitation app
 makes from the [`garden`](crates/themes/src/garden) theme. A draft, a deleted
-invitation, an unknown or reserved name and any other host name or path give the
-same 404; a closed invitation gives 410. The platform shows no invitation.
+invitation, a name nobody has and any other host name or path give the same 404;
+a closed invitation gives 410. The platform shows no invitation. Reserved names
+cannot be chosen; an invitation that had one before it was reserved keeps it.
 
 The website is Indonesian at `/` and English at `/en`. Its texts are in
 [`apps/web/messages`](apps/web/messages); the guest page's are in
@@ -137,7 +139,11 @@ locally only when you trigger it manually.
 ## Cloudflare, later
 
 Nothing is deployed yet and no production route is configured. Going online
-needs this, from Cloudflare's documents:
+needs the domain's DNS fully at Cloudflare
+([full setup](https://developers.cloudflare.com/dns/zone-setups/full-setup/)),
+because a partial setup gets
+[no free wildcard certificate](https://developers.cloudflare.com/dns/manage-dns-records/reference/wildcard-dns-records/#limitations).
+Then, from Cloudflare's documents:
 
 1. **Base host.** Set `BASE_HOST` in `crates/core/src/invitations/address.rs` to
    `suraluna.com`, run `pnpm contract` and build both apps.
@@ -153,9 +159,13 @@ needs this, from Cloudflare's documents:
 5. **`www` and our other names.** The wildcard route takes `www` too, even when
    `www` is a Custom Domain. Redirect it to `suraluna.com` with a
    [redirect rule](https://developers.cloudflare.com/rules/url-forwarding/examples/redirect-www-to-root/)
-   and check that it answers with the redirect. Any other proxied name of our own
-   needs a [more specific route](https://developers.cloudflare.com/workers/configuration/routing/routes/#matching-behavior),
-   or the invitation app answers it with its 404.
+   and give `www` a
+   [proxied DNS record](https://developers.cloudflare.com/rules/url-forwarding/single-redirects/create-dashboard/),
+   which the redirect needs. Check that it answers with the redirect. Any other
+   proxied name of our own needs a
+   [more specific route](https://developers.cloudflare.com/workers/configuration/routing/routes/#matching-behavior),
+   or the invitation app answers it: with its 404, or with the invitation that
+   kept the name from before it was reserved.
 6. **Certificate.** Universal SSL covers `suraluna.com` and
    [one level](https://developers.cloudflare.com/ssl/edge-certificates/universal-ssl/limitations/)
    of names below it, which is all invitations need.
