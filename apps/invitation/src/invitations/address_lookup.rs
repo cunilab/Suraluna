@@ -1,27 +1,33 @@
 //! The one place that finds an invitation by its address: the label before the
 //! base host, as in `raka-nadia.suraluna.com`.
 
+use chrono::NaiveDate;
 use suraluna_core::invitations::address::{self, BASE_HOST};
-use suraluna_store::invitations::{Invitation, by_address};
-use worker::{Env, Request, Result};
+use suraluna_store::invitations::guest::{Guests, Published};
+use worker::{Request, Result};
 
-/// None for a host name that is nobody's invitation, whatever the reason.
-pub async fn find(request: &Request, env: &Env) -> Result<Option<Invitation>> {
+/// None for a host name that shows nobody's invitation, whatever the reason.
+pub async fn find(
+    request: &Request,
+    guests: &Guests,
+    today: NaiveDate,
+) -> Result<Option<Published>> {
     let url = request.url()?;
     let Some(name) = url.host_str().and_then(|host| label(host, BASE_HOST)) else {
         return Ok(None);
     };
-    by_address(&env.d1("DB")?, &name).await
+    guests.published(&name, today).await
 }
 
 /// Exactly one label before the base host, in any letter case. Neither port
-/// counts, and reserved or badly formed names are nobody's.
+/// counts, and a badly formed name is nobody's. Reserved names are not looked
+/// at here: an invitation that has one keeps it.
 fn label(host: &str, base_host: &str) -> Option<String> {
     let base = base_host.split(':').next()?;
     let host = host.split(':').next()?.to_ascii_lowercase();
     let name = host.strip_suffix(base)?.strip_suffix('.')?;
     // A valid address holds no dot, so deeper names stop here too.
-    address::problem(name).is_none().then(|| name.to_owned())
+    address::is_valid(name).then(|| name.to_owned())
 }
 
 #[cfg(test)]
@@ -45,6 +51,11 @@ mod tests {
     }
 
     #[test]
+    fn a_name_reserved_later_is_still_looked_up() {
+        assert_eq!(label("docs.localhost", "localhost:8788").unwrap(), "docs");
+    }
+
+    #[test]
     fn every_other_host_is_nobodys() {
         for host in [
             "localhost",
@@ -59,8 +70,6 @@ mod tests {
             "raka-nadia.otherlocalhost",
             "127.0.0.1:8788",
             "[::1]:8788",
-            "www.localhost",
-            "api.localhost",
             "ab.localhost",
             "-raka.localhost",
             "raka--nadia.localhost",

@@ -25,16 +25,27 @@ pub struct InvitationDates {
 
 impl InvitationDates {
     pub fn state_on(&self, today: NaiveDate) -> InvitationState {
-        let last_day = self.end_date.unwrap_or(self.last_changed_on);
-        if deletion_cutoff(today).is_some_and(|cutoff| last_day <= cutoff) {
-            return InvitationState::Deleted;
-        }
         match self.end_date {
+            Some(end_date) => published_state(end_date, today),
+            None if is_due(self.last_changed_on, today) => InvitationState::Deleted,
             None => InvitationState::Draft,
-            Some(end_date) if today <= end_date => InvitationState::Online { end_date },
-            Some(_) => InvitationState::Closed,
         }
     }
+}
+
+/// The state of an invitation that was published through `end_date`.
+pub fn published_state(end_date: NaiveDate, today: NaiveDate) -> InvitationState {
+    if is_due(end_date, today) {
+        InvitationState::Deleted
+    } else if today <= end_date {
+        InvitationState::Online { end_date }
+    } else {
+        InvitationState::Closed
+    }
+}
+
+fn is_due(last_day: NaiveDate, today: NaiveDate) -> bool {
+    deletion_cutoff(today).is_some_and(|cutoff| last_day <= cutoff)
 }
 
 #[cfg(test)]
@@ -71,6 +82,20 @@ mod tests {
             invitation.state_on(first_closed_day),
             InvitationState::Closed
         );
+    }
+
+    #[test]
+    fn a_published_invitation_changes_on_its_border_days() {
+        let end_date = day(10, 15);
+        let online = InvitationState::Online { end_date };
+        for (today, state) in [
+            (day(10, 15), online),
+            (day(10, 16), InvitationState::Closed),
+            (day(11, 14), InvitationState::Closed),
+            (day(11, 15), InvitationState::Deleted),
+        ] {
+            assert_eq!(published_state(end_date, today), state, "{today}");
+        }
     }
 
     #[test]

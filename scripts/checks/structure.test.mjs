@@ -183,29 +183,107 @@ test("the website uses only the contract and the API", () => {
 });
 
 test("the invitation app only reads", () => {
-  // Of the database crate it may name only these, in one plain `use`.
-  const reading =
-    /^suraluna_store::invitations::(Invitation|by_address|\{(\s*(Invitation|by_address),?)+\s*\});$/;
+  // It may do what is listed here and nothing else. Everything it takes from
+  // the Workers library and the database crate, in plain `use` statements:
+  const imports = {
+    worker: [
+      "Context",
+      "Date",
+      "Env",
+      "Error",
+      "Headers",
+      "Request",
+      "Response",
+      "Result",
+      "console_error",
+      "event",
+    ],
+    suraluna_store: [
+      "invitations::guest::Guests",
+      "invitations::guest::Published",
+    ],
+  };
+  // The only lines that touch the bindings: they go behind the guests' door.
+  const bindings = [
+    "lib.rs: async fn fetch(request: Request, env: Env, _: Context) -> Result<Response> {",
+    "lib.rs: let guests = Guests::new(env);",
+  ];
   const source = join(root, "apps/invitation/src");
+  const touched = [];
   for (const path of files(source).filter((path) => path.endsWith(".rs"))) {
-    const code = readFileSync(path, "utf8");
-    for (const [use] of code.matchAll(/suraluna_store\b[^;]*;/g)) {
-      assert.match(use, reading, `${relative(root, path)} may only read`);
+    const name = relative(source, path).split(sep).join("/");
+    let code = readFileSync(path, "utf8").replace(/\/\/.*$/gm, "");
+    for (const [crate, allowed] of Object.entries(imports)) {
+      const statement = new RegExp(`\\buse ${crate}::([^;]+);`, "g");
+      for (const [, tree] of code.matchAll(statement)) {
+        const [, prefix = "", list = tree] =
+          tree.match(/^([\w:]*)\{([^]*)\}$/) ?? [];
+        for (const item of list.split(",").map((item) => item.trim())) {
+          if (!item) continue;
+          assert.ok(
+            allowed.includes(prefix + item),
+            `${name} may not use ${crate}::${prefix + item}`,
+          );
+        }
+      }
+      code = code.replace(statement, "");
+      assert.doesNotMatch(
+        code,
+        new RegExp(`\\b${crate}\\b`),
+        `${name} names ${crate} outside a \`use\``,
+      );
+    }
+    for (const line of code.split("\n")) {
+      if (/\b(Env|env)\b/.test(line)) touched.push(`${name}: ${line.trim()}`);
     }
   }
-  // No statements, secrets or cookies of its own.
   assert.deepEqual(
-    offenders("apps/invitation/src", [
-      /\b(prepare|exec|batch)\b/,
-      /\bsecret\b/,
-      /ADMIN_TOKEN/,
-      /set-cookie/i,
-    ]),
-    [],
+    touched,
+    bindings,
+    "only the guests' door gets the bindings",
+  );
+
+  // No other library, and no other binding than one database and the files.
+  const manifest = read("apps/invitation/Cargo.toml");
+  assert.deepEqual(
+    [...manifest.matchAll(/^\[([^\]]+)\]/gm)]
+      .map((match) => match[1])
+      .filter((section) => section.includes("dependencies")),
+    ["dependencies"],
+  );
+  assert.deepEqual(
+    [
+      ...manifest
+        .split(/^\[dependencies\]$/m)[1]
+        .split(/^\[/m)[0]
+        .matchAll(/^([\w-]+)/gm),
+    ].map((match) => match[1]),
+    [
+      "chrono",
+      "serde_json",
+      "suraluna-core",
+      "suraluna-store",
+      "suraluna-themes",
+      "worker",
+    ],
   );
   const config = JSON.parse(read("apps/invitation/wrangler.json"));
-  for (const setting of ["triggers", "vars", "secrets"]) {
-    assert.equal(config[setting], undefined, setting);
-  }
-  assert.equal(config.d1_databases[0].migrations_dir, undefined);
+  assert.deepEqual(Object.keys(config).sort(), [
+    "$schema",
+    "assets",
+    "build",
+    "compatibility_date",
+    "d1_databases",
+    "dev",
+    "main",
+    "name",
+    "preview_urls",
+    "send_metrics",
+    "workers_dev",
+  ]);
+  assert.deepEqual(config.assets, { directory: "public" });
+  assert.deepEqual(
+    config.d1_databases.map((database) => Object.keys(database)),
+    [["binding", "database_name", "database_id"]],
+  );
 });

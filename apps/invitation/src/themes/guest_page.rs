@@ -5,23 +5,25 @@ use super::response::{method_not_allowed, not_found, page};
 use crate::invitations::address_lookup::find;
 use chrono::NaiveDate;
 use suraluna_core::invitations::calendar::jakarta_day;
-use suraluna_core::invitations::lifecycle::InvitationState;
+use suraluna_core::invitations::lifecycle::{InvitationState, published_state};
 use suraluna_core::invitations::wedding::content::WeddingContent;
+use suraluna_store::invitations::guest::Guests;
 use suraluna_themes::garden;
-use worker::{Date, Env, Error, Method, Request, Response, Result};
+use worker::{Date, Error, Method, Request, Response, Result};
 
-pub async fn serve(request: Request, env: &Env) -> Result<Response> {
+pub async fn serve(request: Request, guests: &Guests) -> Result<Response> {
     if !matches!(request.method(), Method::Get | Method::Head) {
         return method_not_allowed();
     }
     if request.path() != "/" {
         return not_found();
     }
-    let Some(invitation) = find(&request, env).await? else {
+    let now_ms = Date::now().as_millis() as i64;
+    let today = day_at(now_ms)?;
+    let Some(invitation) = find(&request, guests, today).await? else {
         return not_found();
     };
-    let now_ms = Date::now().as_millis() as i64;
-    match invitation.dates().state_on(day_at(now_ms)?) {
+    match published_state(invitation.end_date, today) {
         InvitationState::Online { .. } => {
             let content = stored_content(invitation.content.as_deref())?;
             page(
@@ -33,7 +35,7 @@ pub async fn serve(request: Request, env: &Env) -> Result<Response> {
             let language = stored_content(invitation.content.as_deref())?.language;
             page(410, garden::closed_page(language).ok_or_else(unreadable)?)
         }
-        // A draft and a deleted invitation look like an unknown address.
+        // Neither comes from the guests' door; both would look unknown.
         InvitationState::Draft | InvitationState::Deleted => not_found(),
     }
 }

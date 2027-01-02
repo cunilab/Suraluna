@@ -5,11 +5,14 @@
 mod invitations;
 mod themes;
 
+use suraluna_store::invitations::guest::Guests;
 use worker::{Context, Env, Request, Response, Result, console_error, event};
 
 #[event(fetch)]
 async fn fetch(request: Request, env: Env, _: Context) -> Result<Response> {
-    themes::guest_page::serve(request, &env)
+    // The binding goes straight behind the guests' door; nothing else gets it.
+    let guests = Guests::new(env);
+    themes::guest_page::serve(request, &guests)
         .await
         .or_else(|error| {
             // Log the variant name only. Error messages may contain request or D1 values.
