@@ -18,6 +18,8 @@ async function whole(response) {
   const headers = Object.fromEntries(response.headers);
   delete headers.date;
   delete headers["cf-ray"];
+  // Whether the asset server had its file at hand already.
+  delete headers["cf-cache-status"];
   return { status: response.status, headers, body: await response.text() };
 }
 
