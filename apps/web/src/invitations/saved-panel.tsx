@@ -1,7 +1,7 @@
 import { KEEP_DAYS } from "@suraluna/contract";
 import { CopyLink } from "@/components/ui/copy-link";
 import { Notice } from "@/components/ui/notice";
-import { guestHost } from "@/invitations/address";
+import { guestAddressOf } from "@/invitations/address";
 import { codeOf, type PrivateLink } from "@/invitations/api";
 import type { PaymentParts } from "@/invitations/editor";
 import { useInvitationMessages } from "@/invitations/messages";
@@ -56,7 +56,7 @@ export function SavedPanel({
             </p>
             <CopyLink
               label={t.guestLabel}
-              link={`${protocol}//${guestHost(address)}`}
+              link={`${protocol}//${guestAddressOf(address)}`}
               button={t.copyGuest}
               texts={copy}
             />
@@ -68,7 +68,7 @@ export function SavedPanel({
               {fill(t.draft, { days: KEEP_DAYS })}
             </p>
             <p>
-              {t.laterAddress} <strong>{guestHost(address)}</strong>
+              {t.laterAddress} <strong>{guestAddressOf(address)}</strong>
             </p>
           </>
         )}

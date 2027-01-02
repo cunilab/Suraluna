@@ -64,7 +64,8 @@ If your local database already applied an earlier version of migration
 its terminal output. Wrangler's debug tools can still show guest addresses
 and the invitation codes in admin paths, so use invented data locally. The
 privacy test checks every message captured by the Wrangler test harness.
-Guest host names are as private as paths. See [Cloudflare, later](#cloudflare-later).
+Guest host names are as private as paths. Online, the invitation app keeps no
+log, and neither app logs one line for each request.
 
 ## How the code is laid out
 
@@ -103,7 +104,8 @@ code. The link is the only way to change the invitation, because there is no
 login. The browser makes the key and the database keeps only its hash. If the
 first save's answer is lost, retrying recovers the same link. Any changes to
 the saved text go through the usual revision check. Guests open the invitation at its
-own host name, such as `raka-nadia.localhost:8788`: a page the invitation app
+own address, locally a host name such as `raka-nadia.localhost:8788` and online
+today a path (see [Staging and production](#staging-and-production)): a page the invitation app
 makes from the [`garden`](crates/themes/src/garden) theme. A draft, a deleted
 invitation, a name nobody has and any other host name or path give the same 404;
 a closed invitation gives 410. The platform shows no invitation. Reserved names
@@ -120,6 +122,9 @@ confirm a payment from a second terminal:
 ```sh
 pnpm pay <code> <transaction-number>
 ```
+
+For staging and production see
+[Confirming a payment online](#confirming-a-payment-online).
 
 Confirm only after you see the Rp149,000 payment in GoPay. GoPay shows both a
 transaction number and an Order ID. Always use the transaction number. The
@@ -140,27 +145,116 @@ draft change, the invitation is due for removal. When deployed, daily cleanup
 runs at midnight in Jakarta and keeps payment receipts. Wrangler runs cleanup
 locally only when you trigger it manually.
 
-## Cloudflare, later
+## Staging and production
 
-Nothing is deployed yet and no production route is configured. Going online
-needs the domain's DNS fully at Cloudflare
+| Environment | Updated by                 | Guests open                   | Names                                             |
+| ----------- | -------------------------- | ----------------------------- | ------------------------------------------------- |
+| local       | `pnpm dev`                 | `<address>.localhost:8788`    | `suraluna-local` database                         |
+| staging     | a merge to `main`          | `<invitation host>/<address>` | `suraluna-staging`, `suraluna-invitation-staging` |
+| production  | a published GitHub release | `<invitation host>/<address>` | `suraluna`, `suraluna-invitation`                 |
+
+Each online environment has its own platform Worker, invitation Worker and D1
+database (named like its platform Worker), at
+`<Worker name>.<subdomain>.workers.dev`. Cloudflare Access keeps out everyone
+who is not on the allowed list. [`scripts/environments.mjs`](scripts/environments.mjs)
+is the one place that says how they differ. A deploy makes
+`apps/*/wrangler.<name>.json` from it and from each app's local `wrangler.json`.
+`workers.dev` has no wildcard names, so there the guest's address is the path.
+
+**Staging** ([`staging.yml`](.github/workflows/staging.yml)), on a push to
+`main` or by hand: the full checks, refusals, build, migrations on the staging
+database, both Workers, smoke test.
+
+**Production** ([`release.yml`](.github/workflows/release.yml)), on a published
+release: refused unless the tag's commit is on `main` and a staging run passed
+for that exact commit; then refusals, build, migrations, both Workers, smoke
+test. When staging is still running, wait and re-run the release's run.
+
+Each environment runs one deploy at a time, in order, and none is cancelled
+halfway. Before anything is built or changed, a deploy refuses a missing or
+badly formed value, and a database whose name is not the environment's, so the
+two environments can never share one. The smoke test
+([`smoke-test.mjs`](scripts/smoke-test.mjs)) writes nothing: every address
+refuses a visitor without the service token, the platform answers, the API
+reaches its database and runs the deployed commit, and the invitation app gives
+its 404 for an unknown name.
+
+### Set up once
+
+1. Create the D1 databases `suraluna-staging` and `suraluna`.
+2. **Before the first deploy**, protect the four host names with
+   [Cloudflare Access](https://developers.cloudflare.com/workers/configuration/cloudflare-access/#protect-a-specific-hostname-custom-domain-or-path):
+   one policy that allows the people on the list, and one with the action
+   [Service Auth](https://developers.cloudflare.com/cloudflare-one/access-controls/service-credentials/service-tokens/)
+   for that environment's service token.
+3. Create the GitHub
+   [environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)
+   `staging`, open only to the branch `main`, and `production`, open only to
+   release tags, best with a required reviewer. Each holds:
+
+| Name                           | Kind     | What it is                                             |
+| ------------------------------ | -------- | ------------------------------------------------------ |
+| `CLOUDFLARE_ACCOUNT_ID`        | variable | the Cloudflare account                                 |
+| `CLOUDFLARE_WORKERS_SUBDOMAIN` | variable | the label before `.workers.dev`                        |
+| `D1_DATABASE_ID`               | variable | this environment's database                            |
+| `CLOUDFLARE_API_TOKEN`         | secret   | API token with Workers Scripts: Edit and D1: Edit      |
+| `ADMIN_TOKEN`                  | secret   | owner token, 32 to 256 visible ASCII, its own for each |
+| `CF_ACCESS_CLIENT_ID`          | secret   | Access service token of this environment               |
+| `CF_ACCESS_CLIENT_SECRET`      | secret   | its secret                                             |
+
+Only the deploy jobs name an environment, so pull requests and forks never get
+these.
+
+### Confirming a payment online
+
+Put these in `.env.staging` or `.env.production` in the root (git-ignored):
+`CLOUDFLARE_WORKERS_SUBDOMAIN`, `ADMIN_TOKEN`, `CF_ACCESS_CLIENT_ID` and
+`CF_ACCESS_CLIENT_SECRET`. Then:
+
+```sh
+pnpm pay --env staging <code> <transaction-number>
+pnpm pay --env production <code> <transaction-number>
+```
+
+The command says which database it changes. For production it changes nothing
+until you type `production`.
+
+### Going back to the version before
+
+A migration runs before the new code and stays when the code goes back, so each
+one works with the version before it. One step back is therefore safe; before
+going further back, read every migration in between.
+
+- **Rebuild it.** Open the run of the release before and choose _Re-run all
+  jobs_: it deploys that commit again. GitHub allows this for
+  [30 days](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs);
+  after that, publish a new release on that commit. For staging, revert on
+  `main`.
+- **Faster, by hand.**
+  [`wrangler rollback`](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/)
+  `--name <Worker>`, once for each of the two Workers. It changes code,
+  static files and settings, never the database.
+- **The database.** Leave it. [Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/)
+  can put it back to a minute of the last 7 days (free plan), but that loses
+  every write since, confirmed payments too.
+
+### When the domain is bought
+
+The domain's DNS must be fully at Cloudflare
 ([full setup](https://developers.cloudflare.com/dns/zone-setups/full-setup/)),
 because a partial setup gets
 [no free wildcard certificate](https://developers.cloudflare.com/dns/manage-dns-records/reference/wildcard-dns-records/#limitations).
-Then, from Cloudflare's documents:
 
-1. **Base host.** Set `BASE_HOST` in `crates/core/src/invitations/address.rs` to
-   `suraluna.com`, run `pnpm contract` and build both apps.
-2. **One database.** Create one D1 database and put its ID in both
-   `wrangler.json` files. Only the platform applies migrations and has the
-   `ADMIN_TOKEN` secret and the daily cron.
-3. **Platform.** Attach `suraluna.com` to the platform Worker as a
+1. **Environment.** In `scripts/environments.mjs`, give production the form
+   `host`, the host `suraluna.com` and its routes, and turn `workers_dev` off.
+   `BASE_HOST` stays the local one.
+2. **Platform.** Attach `suraluna.com` to the platform Worker as a
    [Custom Domain](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/).
-4. **Invitations.** Custom Domains take no wildcard. Add a proxied
+3. **Invitations.** Custom Domains take no wildcard. Add a proxied
    [wildcard DNS record](https://developers.cloudflare.com/dns/manage-dns-records/reference/wildcard-dns-records/)
    `*` and the [route](https://developers.cloudflare.com/workers/configuration/routing/routes/)
    `*.suraluna.com/*` on the invitation Worker.
-5. **`www` and our other names.** The wildcard route takes `www` too, even when
+4. **`www` and our other names.** The wildcard route takes `www` too, even when
    `www` is a Custom Domain. Redirect it to `suraluna.com` with a
    [redirect rule](https://developers.cloudflare.com/rules/url-forwarding/examples/redirect-www-to-root/)
    and give `www` a
@@ -170,13 +264,16 @@ Then, from Cloudflare's documents:
    [more specific route](https://developers.cloudflare.com/workers/configuration/routing/routes/#matching-behavior),
    or the invitation app answers it: with its 404, or with the invitation that
    kept the name from before it was reserved.
-6. **Certificate.** Universal SSL covers `suraluna.com` and
+5. **Certificate.** Universal SSL covers `suraluna.com` and
    [one level](https://developers.cloudflare.com/ssl/edge-certificates/universal-ssl/limitations/)
    of names below it, which is all invitations need.
-7. **Logs.** Disable [invocation logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/)
-   (`observability.logs.invocation_logs = false`) for both Workers, and keep
-   request URLs, host names and authorization headers out of access logs, traces
-   and log exports.
+6. **Access.** Move it to the new host names. Once visitors may come without
+   signing in, change the smoke test, which now demands a refusal everywhere.
+7. **Path form.** Once no address with a path is in use, remove it:
+   `by_path` in `address_lookup.rs`, `path` in the contract's `guestAddress`
+   and their tests. Old links with a path then stop working.
+8. **Logs.** Keep invocation logs off, and keep request URLs, host names and
+   authorization headers out of access logs, traces and log exports.
 
 ## Rights
 

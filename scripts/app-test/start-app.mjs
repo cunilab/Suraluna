@@ -1,6 +1,7 @@
 // The one way every test file starts the built app: both local Workers on one
 // database of their own, or the platform alone. The build is shared; nothing is
-// built here.
+// built here. With `environment: "staging"` they run under the config a deploy
+// would make, so that guests open `<host>/<address>`.
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -8,6 +9,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createTestHarness } from "wrangler";
 import { BASE_HOST } from "../../packages/contract/index.ts";
+import { addresses, workerConfig } from "../environments.mjs";
 import { jakartaDay } from "./days.mjs";
 import { checkJson } from "./responses.mjs";
 import { editKey, wedding } from "./wedding.mjs";
@@ -16,17 +18,28 @@ const appRoot = (app) =>
   fileURLToPath(new URL(`../../apps/${app}/`, import.meta.url));
 export const codePattern = /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{20}$/;
 
+/** What stands in for one account's values. The database stays the local one. */
+export const sample = {
+  subdomain: "example",
+  databaseId: "00000000-0000-0000-0000-000000000000",
+  commit: "0123456789abcdef0123456789abcdef01234567",
+};
+
 /** The real config of both apps, pointing at the release builds. */
-async function isolatedConfigs(t) {
+async function isolatedConfigs(t, environment) {
   const wranglerState = join(appRoot("api"), ".wrangler");
   await mkdir(wranglerState, { recursive: true });
   const directory = await mkdtemp(join(wranglerState, "app-test-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const isolate = async (app) => {
     const root = appRoot(app);
-    const config = JSON.parse(
+    const local = JSON.parse(
       await readFile(join(root, "wrangler.json"), "utf8"),
     );
+    const config =
+      environment === "local"
+        ? local
+        : workerConfig(app, environment, local, sample);
     // Reuse the release build and keep local .dev.vars out of the harness.
     delete config.build;
     config.main = resolve(root, config.main);
@@ -54,8 +67,13 @@ async function cookieless(sent) {
 }
 
 /** Closed again when `t` ends. */
-export async function startApp(t, { migrate = true, guests = true } = {}) {
-  const configs = await isolatedConfigs(t);
+export async function startApp(
+  t,
+  { migrate = true, guests = true, environment = "local" } = {},
+) {
+  const configs = await isolatedConfigs(t, environment);
+  const { guestHost, guestForm } = addresses(environment, sample.subdomain);
+  const byPath = guestForm === "path";
   const cron = configs.api.config.triggers.crons[0];
   const token = randomBytes(32).toString("hex");
   // The platform first. The invitation app gets no secret.
@@ -124,9 +142,16 @@ export async function startApp(t, { migrate = true, guests = true } = {}) {
       }),
     read: (link) => api("/api/invitations", { link }),
     preview: (link) => api("/api/invitations/preview", { link }),
-    /** What a guest of this invitation gets. */
-    guest: (address, path, init) =>
-      visit(`${address}.${BASE_HOST}`, path, init),
+    guestHost,
+    /** What a guest of this invitation gets. `path` is what follows its link. */
+    guest: (address, path = "/", init) =>
+      byPath
+        ? visit(
+            guestHost,
+            `/${address}${path.replace(/^\/(?=$|\?)/, "")}`,
+            init,
+          )
+        : visit(`${address}.${guestHost}`, path, init),
     /** A saved draft with its private link. */
     async draft(address = `test-${editKey().slice(0, 12)}`, content) {
       const key = editKey();
@@ -174,12 +199,43 @@ export async function startApp(t, { migrate = true, guests = true } = {}) {
 }
 
 /**
+ * Staging's two Workers with the invitation app in front, closed again when `t`
+ * ends: requests pass its static files first, as online.
+ */
+export async function startGuestsInFront(t) {
+  const { api, invitation } = await isolatedConfigs(t, "staging");
+  const token = randomBytes(32).toString("hex");
+  const server = createTestHarness({
+    workers: [
+      { configPath: invitation.path },
+      { configPath: api.path, secrets: { ADMIN_TOKEN: token } },
+    ],
+  });
+  t.after(() => server.close());
+  await server.listen();
+  const platform = server.getWorker(api.config.name);
+  await platform.applyD1Migrations("DB");
+  const { guestHost } = addresses("staging", sample.subdomain);
+  return {
+    token,
+    platform,
+    guests: (path, init) =>
+      cookieless(
+        server.fetch(`http://${guestHost}${path}`, {
+          redirect: "manual",
+          ...init,
+        }),
+      ),
+  };
+}
+
+/**
  * The invitation app alone, closed again when `t` ends. Only here does the
  * harness serve its static files: a second Worker gets requests straight. It
  * has no tables, so ask it for files only.
  */
 export async function startInvitationFiles(t) {
-  const { invitation } = await isolatedConfigs(t);
+  const { invitation } = await isolatedConfigs(t, "local");
   const server = createTestHarness({
     workers: [{ configPath: invitation.path }],
   });

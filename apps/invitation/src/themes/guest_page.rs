@@ -1,8 +1,8 @@
-//! What guests see at `/`. Every other path that is not a file of the theme is
-//! not found.
+//! What guests see at an invitation's address. Every other request that is not
+//! for a file of the theme is not found.
 
 use super::response::{method_not_allowed, not_found, page};
-use crate::invitations::address_lookup::find;
+use crate::invitations::address_lookup::{Setting, find};
 use chrono::NaiveDate;
 use suraluna_core::invitations::calendar::jakarta_day;
 use suraluna_core::invitations::lifecycle::{InvitationState, published_state};
@@ -11,17 +11,14 @@ use suraluna_store::invitations::guest::Guests;
 use suraluna_themes::garden;
 use worker::{Date, Error, Request, Response, Result};
 
-pub async fn serve(request: Request, guests: &Guests) -> Result<Response> {
+pub async fn serve(request: Request, guests: &Guests, setting: &Setting) -> Result<Response> {
     // The text as sent: workers-rs reads a method it does not know as GET.
     if !matches!(request.inner().method().as_str(), "GET" | "HEAD") {
         return method_not_allowed();
     }
-    if request.path() != "/" {
-        return not_found();
-    }
     let now_ms = Date::now().as_millis() as i64;
     let today = day_at(now_ms)?;
-    let Some(invitation) = find(&request, guests, today).await? else {
+    let Some(invitation) = find(&request, guests, setting, today).await? else {
         return not_found();
     };
     match published_state(invitation.end_date, today) {

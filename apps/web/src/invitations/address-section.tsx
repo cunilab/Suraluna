@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Section } from "@/components/ui/section";
-import { guestHost } from "@/invitations/address";
+import { guestAddressOf } from "@/invitations/address";
 import { useErrorText } from "@/invitations/errors";
 import { useInvitationMessages } from "@/invitations/messages";
 import type { InvitationForm } from "@/invitations/use-invitation";
@@ -11,7 +11,7 @@ export function AddressSection({ invitation }: { invitation: InvitationForm }) {
   const t = useInvitationMessages().address;
   const errorText = useErrorText();
   const { address, endDate, suggestion } = invitation;
-  const url = guestHost(address || t.example);
+  const url = guestAddressOf(address || t.example);
   return (
     <Section title={t.title}>
       <Field

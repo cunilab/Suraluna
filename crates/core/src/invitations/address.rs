@@ -6,9 +6,10 @@ use super::field_error::ErrorCode;
 pub const MIN: usize = 3;
 pub const MAX: usize = 50;
 
-/// Guests open an invitation at `<address>.<BASE_HOST>`. It is set only here:
-/// the invitation app reads it here, the website and the scripts read it from
-/// the contract.
+/// Locally, guests open an invitation at `<address>.<BASE_HOST>`. It is set only
+/// here: the invitation app reads it here, the website and the scripts read it
+/// from the contract. An online environment says its own in
+/// `scripts/environments.mjs`.
 pub const BASE_HOST: &str = "localhost:8788";
 
 /// Every path of the site, every name that Suraluna needs as a subdomain of its

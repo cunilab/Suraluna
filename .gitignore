@@ -5,6 +5,10 @@ out/
 next-env.d.ts
 .wrangler/
 .dev.vars*
+.env*
+# Made for an online environment by scripts/environments.mjs.
+apps/*/wrangler.staging.json
+apps/*/wrangler.production.json
 apps/web/public/brand/
 apps/web/public/themes/
 apps/api/build/

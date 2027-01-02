@@ -3,13 +3,21 @@
 import {
   ADDRESS_MAX,
   ADDRESS_MIN,
-  BASE_HOST,
   RESERVED_ADDRESSES,
+  guestAddress,
 } from "@suraluna/contract";
 import type { Errors } from "./errors.ts";
 
-/** The host name guests open. */
-export const guestHost = (address: string) => `${address}.${BASE_HOST}`;
+/**
+ * The address guests open, as this build of the website writes it. A build for
+ * an online environment gets its setting from `scripts/deploy.mjs`.
+ */
+export const guestAddressOf = (address: string) =>
+  guestAddress(
+    address,
+    process.env.NEXT_PUBLIC_GUEST_HOST,
+    process.env.NEXT_PUBLIC_GUEST_FORM,
+  );
 
 const shape = new RegExp(
   `^(?=.{${ADDRESS_MIN},${ADDRESS_MAX}}$)[a-z0-9]+(-[a-z0-9]+)*$`,

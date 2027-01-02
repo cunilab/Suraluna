@@ -25,9 +25,15 @@ pub async fn route(request: Request, env: &Env) -> Result<Response> {
                 Ok(db) => suraluna_store::is_ready(&db).await.is_ok(),
                 Err(_) => false,
             };
+            // Set by a deploy, so that it can be checked; none locally.
+            let commit = env.var("COMMIT").ok().map(|commit| commit.to_string());
             api_response(
                 if database { 200 } else { 503 },
-                json!({"version": env!("CARGO_PKG_VERSION"), "database": database}),
+                json!({
+                    "version": env!("CARGO_PKG_VERSION"),
+                    "commit": commit,
+                    "database": database,
+                }),
             )
         }
         "/api/health" => method_not_allowed("GET"),
