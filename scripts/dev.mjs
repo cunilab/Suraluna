@@ -5,15 +5,19 @@ import { spawn, spawnSync } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { BASE_HOST } from "../packages/contract/index.ts";
+import { invitation, platform, waitUntilReady } from "./dev-ready.mjs";
 
 const root = new URL("../", import.meta.url);
 const path = (relative) => fileURLToPath(new URL(relative, root));
 // Where `wrangler d1 migrations apply` writes for the platform.
 const database = path("apps/api/.wrangler/state");
+// How long each app may take. A first build compiles everything.
+const seconds = Number(process.env.DEV_READY_SECONDS || 600);
 const servers = [];
 let stopping = false;
+let failure = "";
 
-function start(app, ...options) {
+function start(app, { name }, ...options) {
   const server = spawn(
     process.execPath,
     [
@@ -35,8 +39,8 @@ function start(app, ...options) {
       env: { ...process.env, X_LOCAL_OBSERVABILITY: "false" },
     },
   );
-  server.on("error", () => stop(1));
-  server.on("exit", (code) => stop(code ?? 1));
+  server.on("error", () => fail(`Could not start ${name}.`));
+  server.on("exit", () => fail(`The server of ${name} stopped.`));
   servers.push(server);
 }
 
@@ -50,36 +54,40 @@ function kill(server) {
   }
 }
 
-/** When one server ends, or on Ctrl+C, both end. */
-async function stop(code) {
+/** One app failed, so both end and the command fails. */
+function fail(message) {
   if (stopping) return;
   stopping = true;
-  process.exitCode = code;
+  failure = message;
+  process.exitCode = 1;
+  servers.forEach(kill);
+}
+
+async function interrupt() {
+  if (stopping) return;
+  stopping = true;
   // Give both the time to close after their own Ctrl+C.
   await sleep(3000, undefined, { ref: false });
   servers.forEach(kill);
 }
 
-process.on("SIGINT", () => stop(0));
-process.on("SIGTERM", () => stop(0));
+process.on("SIGINT", interrupt);
+process.on("SIGTERM", interrupt);
+// Last, below whatever the servers said.
+process.on("exit", () => failure && console.error(`\npnpm dev: ${failure}`));
 
-async function answers(url) {
-  while (!stopping) {
-    try {
-      await fetch(url, { signal: AbortSignal.timeout(2000) });
-      return true;
-    } catch {
-      await sleep(500);
-    }
-  }
+/** True once the app is ready; stops everything when it is not in time. */
+async function ready(app) {
+  if (await waitUntilReady(app, seconds * 1000, () => stopping)) return true;
+  fail(`No sign that ${app.name} is ready after ${seconds} seconds.`);
   return false;
 }
 
 // One after the other, so that the two builds do not wait for each other.
-start("api");
-if (await answers("http://127.0.0.1:8787/api/health")) {
-  start("invitation", "--inspector-port", "0");
-  if (await answers("http://127.0.0.1:8788/")) {
+start("api", platform);
+if (await ready(platform)) {
+  start("invitation", invitation, "--inspector-port", "0");
+  if (await ready(invitation)) {
     console.log("Platform: http://localhost:8787");
     console.log(`Invitations: http://<address>.${BASE_HOST}`);
   }
