@@ -1,10 +1,9 @@
 # themes
 
-The published invitation: `/<address>` for guests, and the same page as a
-preview for its customer. The pages themselves are made in `suraluna-core`.
+The guest page as it will look, shown to the customer who made it, also for a
+draft. It comes from `crates/themes`, the same code that `apps/invitation` shows
+guests, so the couple sees what guests get.
 
-Start with `guest_page.rs`. A draft, a deleted invitation and an unknown address
-all get the website's one 404 page.
+Start with `preview.rs`.
 
-May use: `invitations`. Nothing but the router and the entry point uses
-`themes`.
+May use: `invitations`. Nothing but the router uses `themes`.

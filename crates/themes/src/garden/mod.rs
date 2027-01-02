@@ -8,4 +8,4 @@ mod render;
 mod system_pages;
 
 pub use render::render;
-pub use system_pages::{closed_page, failed_page};
+pub use system_pages::{closed_page, failed_page, not_found_page};

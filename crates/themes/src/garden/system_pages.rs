@@ -1,11 +1,12 @@
-//! The pages without an invitation on them: closed, and something went wrong.
+//! The pages without an invitation on them: closed, not found, and something
+//! went wrong.
 
 use crate::html::{escape, fill};
-use crate::messages::messages;
+use crate::messages::{Messages, messages};
 use suraluna_core::invitations::language::Language;
 
 const CLOSED: &str = include_str!("closed.html");
-const FAILED: &str = include_str!("failed.html");
+const NOTICE: &str = include_str!("notice.html");
 
 /// In the language of the invitation that was closed.
 pub fn closed_page(language: Language) -> Option<String> {
@@ -20,14 +21,22 @@ pub fn closed_page(language: Language) -> Option<String> {
     })
 }
 
-/// The language is unknown here, so it is Indonesian with an English line.
 pub fn failed_page() -> Option<String> {
-    let id = messages(Language::Id)?;
-    let en = messages(Language::En)?;
-    fill(FAILED, |name| {
+    notice(|text| &text.failed)
+}
+
+pub fn not_found_page() -> Option<String> {
+    notice(|text| &text.not_found)
+}
+
+/// The language is unknown here, so it is Indonesian with an English line.
+fn notice(words: fn(&Messages) -> &str) -> Option<String> {
+    let id = words(messages(Language::Id)?);
+    let en = words(messages(Language::En)?);
+    fill(NOTICE, |name| {
         Some(match name {
-            "text" => escape(&id.failed),
-            "english" => escape(&en.failed),
+            "text" => escape(id),
+            "english" => escape(en),
             _ => return None,
         })
     })
@@ -47,5 +56,8 @@ mod tests {
         assert!(en.contains("This page is now closed."));
         let failed = failed_page().unwrap();
         assert!(failed.contains("Maaf") && failed.contains("<p lang=\"en\">Sorry"));
+        let missing = not_found_page().unwrap();
+        assert!(missing.contains("Halaman tidak ditemukan."));
+        assert!(missing.contains("<p lang=\"en\">Page not found.</p>"));
     }
 }

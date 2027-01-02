@@ -40,6 +40,7 @@ pub struct Messages {
     pub closed_title: String,
     pub closed: String,
     pub failed: String,
+    pub not_found: String,
 }
 
 // None only for a file the tests would have refused.

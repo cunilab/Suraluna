@@ -41,5 +41,6 @@
   "time_open": "{start} {zone} – selesai",
   "closed_title": "Halaman sudah ditutup",
   "closed": "Halaman ini sudah ditutup. Terima kasih sudah mampir.",
+  "not_found": "Halaman tidak ditemukan.",
   "failed": "Maaf, terjadi kesalahan. Silakan coba lagi."
 }

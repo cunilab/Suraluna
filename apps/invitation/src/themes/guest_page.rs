@@ -1,48 +1,53 @@
-//! What guests see at `/{address}`. Every other path that is not a file of the
-//! website ends up here too, and gets its 404 page.
+//! What guests see at `/`. Every other path that is not a file of the theme is
+//! not found.
 
-use super::html_response::{page, render};
-use super::not_found::not_found;
-use crate::clock::{day_at, now_ms};
-use crate::invitations::address_lookup::{Lookup, find};
-use crate::invitations::open::stored_content;
+use super::response::{method_not_allowed, not_found, page};
+use crate::invitations::address_lookup::find;
+use chrono::NaiveDate;
+use suraluna_core::invitations::calendar::jakarta_day;
 use suraluna_core::invitations::lifecycle::InvitationState;
+use suraluna_core::invitations::wedding::content::WeddingContent;
 use suraluna_themes::garden;
-use worker::{Env, Error, Method, Request, Response, Result};
+use worker::{Date, Env, Error, Method, Request, Response, Result};
 
 pub async fn serve(request: Request, env: &Env) -> Result<Response> {
     if !matches!(request.method(), Method::Get | Method::Head) {
-        let mut response = Response::empty()?.with_status(405);
-        response.headers_mut().set("Allow", "GET, HEAD")?;
-        return Ok(response);
+        return method_not_allowed();
     }
-    match find(&request, env).await? {
-        Lookup::Found(invitation) => match invitation.dates().state_on(day_at(now_ms())?) {
-            InvitationState::Online { .. } => {
-                page(200, render(&stored_content(&invitation)?, false)?)
-            }
-            InvitationState::Closed => {
-                let language = stored_content(&invitation)?.language;
-                page(410, garden::closed_page(language).ok_or_else(unreadable)?)
-            }
-            // A draft and a deleted invitation look like an unknown address.
-            InvitationState::Draft | InvitationState::Deleted => not_found(env).await,
-        },
-        Lookup::Moved(to) => {
-            let mut response = Response::empty()?.with_status(308);
-            response.headers_mut().set("Location", &to)?;
-            response.headers_mut().set("Cache-Control", "no-store")?;
-            Ok(response)
+    if request.path() != "/" {
+        return not_found();
+    }
+    let Some(invitation) = find(&request, env).await? else {
+        return not_found();
+    };
+    let now_ms = Date::now().as_millis() as i64;
+    match invitation.dates().state_on(day_at(now_ms)?) {
+        InvitationState::Online { .. } => {
+            let content = stored_content(invitation.content.as_deref())?;
+            page(
+                200,
+                garden::render(&content, now_ms, false).ok_or_else(unreadable)?,
+            )
         }
-        Lookup::Nothing => not_found(env).await,
+        InvitationState::Closed => {
+            let language = stored_content(invitation.content.as_deref())?.language;
+            page(410, garden::closed_page(language).ok_or_else(unreadable)?)
+        }
+        // A draft and a deleted invitation look like an unknown address.
+        InvitationState::Draft | InvitationState::Deleted => not_found(),
     }
 }
 
-/// When something went wrong while making a page.
-pub fn failed() -> Result<Response> {
-    page(503, garden::failed_page().ok_or_else(unreadable)?)
+fn day_at(instant: i64) -> Result<NaiveDate> {
+    jakarta_day(instant).ok_or_else(|| Error::RustError("Invalid timestamp".into()))
+}
+
+fn stored_content(content: Option<&str>) -> Result<WeddingContent> {
+    content
+        .and_then(|content| serde_json::from_str(content).ok())
+        .ok_or_else(unreadable)
 }
 
 fn unreadable() -> Error {
-    Error::RustError("Unreadable guest page texts".into())
+    Error::RustError("Unreadable invitation or guest page texts".into())
 }

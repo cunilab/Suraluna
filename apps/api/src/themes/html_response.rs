@@ -1,4 +1,4 @@
-//! Pages made by the Worker, under a policy that allows no inline script or
+//! The preview's page, under a policy that allows no inline script or
 //! style and nothing from another site.
 
 use crate::clock::now_ms;

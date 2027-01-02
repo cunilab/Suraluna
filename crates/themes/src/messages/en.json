@@ -49,5 +49,6 @@
   "time_open": "From {start} {zone}",
   "closed_title": "Page closed",
   "closed": "This page is now closed. Thank you for stopping by.",
+  "not_found": "Page not found.",
   "failed": "Sorry, something went wrong. Please try again."
 }

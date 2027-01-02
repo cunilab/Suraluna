@@ -514,6 +514,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "suraluna-invitation"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "serde_json",
+ "suraluna-core",
+ "suraluna-store",
+ "suraluna-themes",
+ "worker",
+]
+
+[[package]]
 name = "suraluna-store"
 version = "0.1.0"
 dependencies = [

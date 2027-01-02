@@ -6,6 +6,8 @@ out/
 node_modules/
 target/
 apps/api/build/
+apps/invitation/build/
+apps/invitation/public/
 apps/web/public/brand/
 apps/web/public/themes/
 crates/themes/src/garden/*.html

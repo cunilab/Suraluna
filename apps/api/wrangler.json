@@ -11,7 +11,7 @@
     "port": 8787
   },
   "build": {
-    "command": "node ../../scripts/build-worker.mjs",
+    "command": "node ../../scripts/build-worker.mjs api",
     "cwd": ".",
     "watch_dir": ["src", "../../crates/core/src", "../../crates/store/src", "../../crates/themes/src"]
   },

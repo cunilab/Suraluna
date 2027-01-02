@@ -1,5 +1,5 @@
-//! The website's 404 page, which drafts, deleted invitations and unknown
-//! addresses all share.
+//! The website's 404 page, for every path that is neither the API nor a file of
+//! the website, `/<address>` among them.
 
 use worker::{Env, Response, Result};
 
