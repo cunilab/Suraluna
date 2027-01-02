@@ -497,6 +497,7 @@ dependencies = [
  "subtle",
  "suraluna-core",
  "suraluna-store",
+ "suraluna-themes",
  "web-sys",
  "worker",
 ]
@@ -519,6 +520,16 @@ dependencies = [
  "serde",
  "suraluna-core",
  "worker",
+]
+
+[[package]]
+name = "suraluna-themes"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "serde",
+ "serde_json",
+ "suraluna-core",
 ]
 
 [[package]]

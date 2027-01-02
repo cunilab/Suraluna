@@ -1,9 +1,9 @@
 //! The fixed texts of the guest page, one file per language. A text that is
 //! missing or unknown in one of them fails the tests.
 
-use crate::invitations::language::Language;
 use serde::Deserialize;
 use std::sync::LazyLock;
+use suraluna_core::invitations::language::Language;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

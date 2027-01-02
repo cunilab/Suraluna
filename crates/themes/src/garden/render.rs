@@ -4,12 +4,12 @@ use super::countdown::countdown;
 use super::events::events;
 use super::names::{name_block, width_class};
 use super::people::person;
-use crate::invitations::calendar::parse_date;
-use crate::invitations::wedding::content::WeddingContent;
-use crate::themes::dates::{day_name, long_date, month_name};
-use crate::themes::html::{escape, fill, format};
-use crate::themes::messages::messages;
+use crate::dates::{day_name, long_date, month_name};
+use crate::html::{escape, fill, format};
+use crate::messages::messages;
 use chrono::Datelike;
+use suraluna_core::invitations::calendar::parse_date;
+use suraluna_core::invitations::wedding::content::WeddingContent;
 
 const PAGE: &str = include_str!("page.html");
 const COUNTDOWN_SCRIPT: &str = "\n<script src=\"/themes/garden/countdown.js\" defer></script>";
@@ -82,9 +82,9 @@ pub fn render(content: &WeddingContent, now_ms: i64, preview: bool) -> Option<St
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::invitations::language::Language;
-    use crate::invitations::wedding::content::tests::content;
-    use crate::invitations::wedding::zone::Zone;
+    use suraluna_core::invitations::language::Language;
+    use suraluna_core::invitations::wedding::sample::content;
+    use suraluna_core::invitations::wedding::zone::Zone;
 
     /// 2027-01-01T00:00:00Z
     const NOW: i64 = 1_798_761_600_000;

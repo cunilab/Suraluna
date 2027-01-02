@@ -1,7 +1,7 @@
 //! The couple's names in large lettering. A word never breaks inside, so the
 //! letters shrink until the longest word fits.
 
-use crate::themes::html::escape;
+use crate::html::escape;
 
 /// The largest `.nN` rule in the stylesheet.
 const WIDEST_WORD_EM: u32 = 40;

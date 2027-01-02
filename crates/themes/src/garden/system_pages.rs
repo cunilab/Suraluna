@@ -1,8 +1,8 @@
 //! The pages without an invitation on them: closed, and something went wrong.
 
-use crate::invitations::language::Language;
-use crate::themes::html::{escape, fill};
-use crate::themes::messages::messages;
+use crate::html::{escape, fill};
+use crate::messages::messages;
+use suraluna_core::invitations::language::Language;
 
 const CLOSED: &str = include_str!("closed.html");
 const FAILED: &str = include_str!("failed.html");

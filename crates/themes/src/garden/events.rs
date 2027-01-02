@@ -1,10 +1,10 @@
 //! The events with their places and map buttons.
 
-use crate::invitations::calendar::parse_date;
-use crate::invitations::wedding::{event::Event, map_link::map_search_link, zone::Zone};
-use crate::themes::dates::{long_date, time_range};
-use crate::themes::html::escape;
-use crate::themes::messages::Messages;
+use crate::dates::{long_date, time_range};
+use crate::html::escape;
+use crate::messages::Messages;
+use suraluna_core::invitations::calendar::parse_date;
+use suraluna_core::invitations::wedding::{event::Event, map_link::map_search_link, zone::Zone};
 
 /// Two events of the same day and place share one place block.
 pub(super) fn events(

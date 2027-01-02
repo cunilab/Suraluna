@@ -8,5 +8,5 @@ target/
 apps/api/build/
 apps/web/public/brand/
 apps/web/public/themes/
-crates/core/src/themes/garden/*.html
+crates/themes/src/garden/*.html
 pnpm-lock.yaml

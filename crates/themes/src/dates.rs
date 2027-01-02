@@ -2,8 +2,8 @@
 
 use super::html::format;
 use super::messages::Messages;
-use crate::invitations::wedding::{event::Event, zone::Zone};
 use chrono::{Datelike, NaiveDate};
+use suraluna_core::invitations::wedding::{event::Event, zone::Zone};
 
 pub(crate) fn day_name(messages: &Messages, date: NaiveDate) -> &str {
     &messages.weekdays[date.weekday().num_days_from_monday() as usize]

@@ -1,8 +1,8 @@
 //! The groom or the bride on the page.
 
 use super::names::{width_class, words};
-use crate::invitations::wedding::person::Person;
-use crate::themes::html::escape;
+use crate::html::escape;
+use suraluna_core::invitations::wedding::person::Person;
 
 pub(super) fn person(person: &Person, role: &str) -> String {
     let long = if person.full.chars().count() > 20 {

@@ -7,7 +7,7 @@ use crate::clock::{day_at, now_ms};
 use crate::invitations::address_lookup::{Lookup, find};
 use crate::invitations::open::stored_content;
 use suraluna_core::invitations::lifecycle::InvitationState;
-use suraluna_core::themes::garden;
+use suraluna_themes::garden;
 use worker::{Env, Error, Method, Request, Response, Result};
 
 pub async fn serve(request: Request, env: &Env) -> Result<Response> {

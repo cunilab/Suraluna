@@ -2,4 +2,3 @@
 
 pub mod invitations;
 pub mod payments;
-pub mod themes;

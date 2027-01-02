@@ -44,7 +44,8 @@ pub fn map_search_link(place: &str, address: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::invitations::wedding::content::tests::{content, fields};
+    use crate::invitations::wedding::content::tests::fields;
+    use crate::invitations::wedding::sample::content;
 
     #[test]
     fn only_https_google_maps_links_pass() {

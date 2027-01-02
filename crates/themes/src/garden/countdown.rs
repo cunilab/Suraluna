@@ -1,10 +1,10 @@
 //! The time left until the first event starts.
 
-use crate::invitations::calendar::parse_time;
-use crate::invitations::wedding::zone::Zone;
-use crate::themes::html::escape;
-use crate::themes::messages::Messages;
+use crate::html::escape;
+use crate::messages::Messages;
 use chrono::NaiveDate;
+use suraluna_core::invitations::calendar::parse_time;
+use suraluna_core::invitations::wedding::zone::Zone;
 
 /// Empty once the event has started. A preview runs no script, so its numbers
 /// are those of the moment it was made.
