@@ -13,7 +13,12 @@
   "build": {
     "command": "node ../../scripts/build-worker.mjs api",
     "cwd": ".",
-    "watch_dir": ["src", "../../crates/core/src", "../../crates/store/src", "../../crates/themes/src"]
+    "watch_dir": [
+      "src",
+      "../../crates/core/src",
+      "../../crates/store/src",
+      "../../crates/themes/src"
+    ]
   },
   "triggers": {
     "crons": ["0 17 * * *"]
