@@ -1,5 +1,6 @@
-// The invitation app: which host names show an invitation, that everything else
-// is one 404, that it only reads, and that the platform shows none.
+// The invitation app in both address forms, the local one by host name and the
+// online one by path: what shows an invitation, that everything else is one 404,
+// that it only reads, and that the platform shows none.
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { test } from "node:test";
@@ -7,9 +8,16 @@ import {
   BASE_HOST,
   RESERVED_ADDRESSES,
 } from "../../packages/contract/index.ts";
+import { smokeTest } from "../smoke-test.mjs";
 import { daysAfter } from "./days.mjs";
 import { checkHeaders, checkHtml, checkJson, navigate } from "./responses.mjs";
-import { startApp, startInvitationFiles } from "./start-app.mjs";
+import {
+  sample,
+  startApp,
+  startGuestsInFront,
+  startInvitationFiles,
+} from "./start-app.mjs";
+import { editKey, wedding } from "./wedding.mjs";
 
 const guestFiles = new URL("../../apps/invitation/public/", import.meta.url);
 
@@ -38,50 +46,17 @@ async function everything(db) {
   return { schema, rows };
 }
 
-test("the invitation app", async (t) => {
-  const app = await startApp(t);
-  const { at, visit, guest, draft, pay, db, row, setEnd, server } = app;
-  const { create, save } = app;
-  const { today, token } = app;
-
-  const online = await draft("raka-nadia");
-  await (await pay(online.code, "host-1")).text();
-  await draft("still-draft");
-  const deleted = await draft("already-gone");
-  await (await pay(deleted.code, "host-2")).text();
-  await setEnd(deleted.code, daysAfter(today, -31));
-
-  const unknown = await whole(await guest("nobody-here"));
-
-  await t.test("shows an invitation at its host name", async () => {
-    for (const host of [
-      `raka-nadia.${BASE_HOST}`,
-      "raka-nadia.localhost",
-      "raka-nadia.localhost:9999",
-      "RAKA-Nadia.LocalHost:8788",
-    ]) {
-      const html = await checkHtml(await visit(host), 200);
-      assert.match(html, /<title>Undangan Pernikahan Raka &amp; Nadia/, host);
-    }
-    // Chat apps add a query to a shared link.
-    await checkHtml(await guest("raka-nadia", "/?from=chat"), 200);
-    const head = await guest("raka-nadia", "/", { method: "HEAD" });
-    assert.equal(head.status, 200);
-    assert.equal(head.headers.get("cache-control"), "no-store");
-    assert.equal(await head.text(), "");
-  });
-
-  await t.test("has its own small 404", async () => {
-    assert.equal(unknown.status, 404);
-    assert.match(unknown.headers["content-type"], /^text\/html\b/);
-    const html = await checkHtml(await guest("nobody-here"), 404);
-    assert.match(html, /<h1>Halaman tidak ditemukan\.<\/h1>/);
-    assert.match(html, /<p lang="en">Page not found\.<\/p>/);
-    assert.doesNotMatch(html, /_next|beranda/, "no look of the platform");
-  });
-
-  await t.test("gives one 404 to every host without a page", async () => {
-    for (const host of [
+/** What only one form has: how it is opened, and what else must show nothing. */
+const forms = {
+  "by host name": {
+    environment: "local",
+    opens: [
+      [`raka-nadia.${BASE_HOST}`],
+      ["raka-nadia.localhost"],
+      ["raka-nadia.localhost:9999"],
+      ["RAKA-Nadia.LocalHost:8788"],
+    ],
+    nothing: [
       // The base host alone, deeper names and other hosts.
       BASE_HOST,
       "localhost",
@@ -103,8 +78,112 @@ test("the invitation app", async (t) => {
       // Drafts and deleted invitations.
       "still-draft.localhost",
       "already-gone.localhost",
-    ]) {
-      assert.deepEqual(await whole(await visit(host)), unknown, host);
+    ].map((host) => [host]),
+    // After an invitation's own link there is nothing else.
+    after: [
+      "/raka-nadia",
+      "/api",
+      "/api/health",
+      "/api/invitations",
+      "/api/invitations/preview",
+      "//",
+      "/index.html",
+      "/404",
+      "/create",
+    ],
+  },
+  "by path": {
+    environment: "staging",
+    opens: [
+      ["", "/raka-nadia"],
+      ["", "/Raka-Nadia"],
+      ["", "/raka-nadia?from=chat"],
+    ],
+    nothing: [
+      "/",
+      "//",
+      "//raka-nadia",
+      "/raka-nadia/",
+      "/raka-nadia/more",
+      "/a/raka-nadia",
+      // Reserved and badly formed names.
+      "/www",
+      "/api",
+      "/ab",
+      "/-raka",
+      "/raka--nadia",
+      "/raka_nadia",
+      "/raka%2Dnadia",
+      "/raka-nadia.html",
+      // Drafts and deleted invitations.
+      "/still-draft",
+      "/already-gone",
+    ]
+      .map((path) => ["", path])
+      // A host name names nobody here.
+      .concat([["raka-nadia.localhost", "/"]]),
+    after: [
+      "/raka-nadia",
+      "/api/health",
+      "/api/invitations",
+      "/api/invitations/preview",
+      "//",
+      "/index.html",
+      "/404",
+    ],
+  },
+};
+
+for (const [form, how] of Object.entries(forms)) {
+  test(`the invitation app, ${form}`, (t) => invitationApp(t, how));
+}
+
+async function invitationApp(t, { environment, opens, nothing, after }) {
+  const app = await startApp(t, { environment });
+  const { at, visit, guest, guestHost, draft, pay, db, row, setEnd } = app;
+  const { server, create, save, today, token, api } = app;
+  // A case without a host is a path on the guests' host.
+  const open = ([host, path]) => visit(host || guestHost, path);
+
+  const online = await draft("raka-nadia");
+  await (await pay(online.code, "host-1")).text();
+  await draft("still-draft");
+  const deleted = await draft("already-gone");
+  await (await pay(deleted.code, "host-2")).text();
+  await setEnd(deleted.code, daysAfter(today, -31));
+
+  const unknown = await whole(await guest("nobody-here"));
+
+  await t.test("shows an invitation at its address", async () => {
+    for (const request of opens) {
+      const html = await checkHtml(await open(request), 200);
+      assert.match(
+        html,
+        /<title>Undangan Pernikahan Raka &amp; Nadia/,
+        request.join(" "),
+      );
+    }
+    // Chat apps add a query to a shared link.
+    await checkHtml(await guest("raka-nadia", "/?from=chat"), 200);
+    const head = await guest("raka-nadia", "/", { method: "HEAD" });
+    assert.equal(head.status, 200);
+    assert.equal(head.headers.get("cache-control"), "no-store");
+    assert.equal(await head.text(), "");
+  });
+
+  await t.test("has its own small 404", async () => {
+    assert.equal(unknown.status, 404);
+    assert.match(unknown.headers["content-type"], /^text\/html\b/);
+    const html = await checkHtml(await guest("nobody-here"), 404);
+    assert.match(html, /<h1>Halaman tidak ditemukan\.<\/h1>/);
+    assert.match(html, /<p lang="en">Page not found\.<\/p>/);
+    assert.doesNotMatch(html, /_next|beranda/, "no look of the platform");
+  });
+
+  await t.test("gives one 404 to every request without a page", async () => {
+    for (const request of nothing) {
+      const response = await open(request);
+      assert.deepEqual(await whole(response), unknown, request.join(" "));
     }
   });
 
@@ -227,21 +306,39 @@ test("the invitation app", async (t) => {
 
   await t.test("has no other path and no API", async () => {
     for (const path of [
-      "/raka-nadia",
-      "/api",
-      "/api/health",
-      "/api/invitations",
-      "/api/invitations/preview",
+      ...after,
       `/api/admin/invitations/${online.code}/payments`,
-      "//",
-      "/index.html",
-      "/404",
-      "/create",
     ]) {
       const response = await guest("raka-nadia", path, {
         headers: { Authorization: `Bearer ${token}` },
       });
       assert.deepEqual(await whole(response), unknown, path);
+    }
+  });
+
+  await t.test("says yes to the commit it runs, and nothing else", async () => {
+    const asking = (commit) => ({ headers: { "X-Expected-Commit": commit } });
+    const ask = (address, commit, init) =>
+      guest(address, "/", { ...asking(commit), ...init });
+    // Only an online environment has a commit to say yes to.
+    if (environment === "local") {
+      const response = await ask("nobody-here", sample.commit);
+      assert.deepEqual(await whole(response), unknown);
+    } else {
+      const yes = await ask("nobody-here", sample.commit);
+      assert.equal(yes.status, 204);
+      checkHeaders(yes);
+      assert.equal(await yes.text(), "");
+      const posted = await ask("nobody-here", sample.commit, {
+        method: "POST",
+      });
+      assert.equal(posted.status, 405);
+      await posted.text();
+    }
+    for (const commit of ["f".repeat(40), sample.commit.slice(0, 39), ""]) {
+      const response = await ask("nobody-here", commit);
+      assert.deepEqual(await whole(response), unknown, commit);
+      await checkHtml(await ask("raka-nadia", commit), 200);
     }
   });
 
@@ -287,7 +384,7 @@ test("the invitation app", async (t) => {
     await put(content);
     const logs = server.getLogs().map((entry) => entry.message);
     assert.match(logs.join("\n"), /Request failed \(\w+\)/);
-    for (const value of ["broken-content", "Raka", BASE_HOST, broken.code]) {
+    for (const value of ["broken-content", "Raka", guestHost, broken.code]) {
       assert.ok(!logs.join("\n").includes(value), `logged: ${value}`);
     }
   });
@@ -309,6 +406,105 @@ test("the invitation app", async (t) => {
     assert.equal(posted.status, 404);
     await posted.text();
   });
+
+  if (environment !== "staging") return;
+  await t.test("passes the smoke test behind Access", async () => {
+    const { check, asked } = behindAccess(app);
+    const before = await everything(db);
+    await check(sample.commit);
+    await assert.rejects(check("f".repeat(40)), /live commit is 0123456789/);
+    assert.deepEqual(await everything(db), before, "it writes nothing");
+    assert.deepEqual([...new Set(asked)], ["GET"]);
+  });
+}
+
+/** The smoke test of staging against the Workers of `app`, behind an Access. */
+function behindAccess({ visit, guestHost, api }) {
+  const access = { "CF-Access-Client-Id": "a robot" };
+  const asked = [];
+  // Without Access's headers nobody gets in.
+  const send = (url, init) => {
+    if (!init.headers["CF-Access-Client-Id"]) {
+      const signIn = "https://team.cloudflareaccess.com/cdn-cgi/access/login";
+      return new Response(null, {
+        status: 302,
+        headers: { location: signIn },
+      });
+    }
+    const { host, pathname } = new URL(url);
+    asked.push(init.method ?? "GET");
+    const { headers } = init;
+    return host === guestHost
+      ? visit(host, pathname, { headers })
+      : api(pathname, { headers });
+  };
+  const check = (commit) =>
+    smokeTest({
+      name: "staging",
+      subdomain: sample.subdomain,
+      access,
+      commit,
+      send,
+    });
+  return { check, asked };
+}
+
+test("the smoke test sees an old invitation app", async (t) => {
+  // The platform was sent up, the guests' Worker is still the one before.
+  const app = await startApp(t, {
+    environment: "staging",
+    invitationCommit: "f".repeat(40),
+  });
+  await assert.rejects(
+    behindAccess(app).check(sample.commit),
+    /^Error: The invitation app does not run 0123456789/,
+  );
+});
+
+test("static files and addresses by path, as online", async (t) => {
+  const { token, platform, guests } = await startGuestsInFront(t);
+  const ask = (path, link, body) =>
+    platform.fetch(`http://platform.example${path}`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${link}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+  const body = { address: "raka-nadia", content: wedding() };
+  const saved = await ask("/api/invitations", editKey(), body);
+  const { code } = await checkJson(saved, 201);
+  await checkJson(
+    await ask(`/api/admin/invitations/${code}/payments`, token, {
+      transaction_number: "front-1",
+    }),
+    200,
+  );
+
+  const html = await checkHtml(await guests("/raka-nadia"), 200);
+  // Every file the page names loads from the same host.
+  const files = [...html.matchAll(/(?:href|src)="(\/[^"]+)"/g)].map(
+    (match) => match[1],
+  );
+  assert.ok(files.includes("/themes/garden/style.css"), files.join());
+  for (const path of files) {
+    const response = await guests(path);
+    assert.equal(response.status, 200, path);
+    await response.arrayBuffer();
+  }
+  // A browser's own visit reaches the Worker too, not only the files.
+  const visited = await guests("/raka-nadia", {
+    headers: { Accept: "text/html", "Sec-Fetch-Mode": "navigate" },
+  });
+  await checkHtml(visited, 200);
+  await checkHtml(await guests("/nobody-here"), 404);
+  await checkHtml(await guests("/"), 404);
+  const head = await guests("/raka-nadia", { method: "HEAD" });
+  assert.equal(head.status, 200);
+  const posted = await guests("/raka-nadia", { method: "POST" });
+  assert.equal(posted.status, 405);
+  await posted.text();
 });
 
 test("the theme's files", async (t) => {

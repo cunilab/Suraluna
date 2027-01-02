@@ -33,6 +33,7 @@ test("invitations", async (t) => {
       ]);
       assert.deepEqual(await checkJson(unavailable, 503), {
         version,
+        commit: null,
         database: false,
       });
       assert.equal(cleanupResult.outcome, "exception");
@@ -48,6 +49,7 @@ test("invitations", async (t) => {
       await worker.applyD1Migrations("DB");
       assert.deepEqual(await checkJson(await api("/api/health"), 200), {
         version,
+        commit: null,
         database: true,
       });
       const badMethod = await api("/api/health", { method: "POST" });

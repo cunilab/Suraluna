@@ -15,6 +15,13 @@ pub fn not_found() -> Result<Response> {
     page(404, garden::not_found_page().ok_or_else(unreadable)?)
 }
 
+/// A yes, and nothing else.
+pub fn confirmed() -> Result<Response> {
+    let mut response = Response::empty()?.with_status(204);
+    secure(response.headers_mut())?;
+    Ok(response)
+}
+
 /// When something went wrong while making a page.
 pub fn failed() -> Result<Response> {
     page(503, garden::failed_page().ok_or_else(unreadable)?)

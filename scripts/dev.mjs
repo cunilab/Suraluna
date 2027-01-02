@@ -4,9 +4,9 @@
 import { spawn, spawnSync } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { BASE_HOST } from "../packages/contract/index.ts";
 import { another, claimTurn, takenPorts } from "./dev-ports.mjs";
 import { invitation, platform, waitUntilReady } from "./dev-ready.mjs";
+import { guestUrl } from "./environments.mjs";
 
 const root = new URL("../", import.meta.url);
 const path = (relative) => fileURLToPath(new URL(relative, root));
@@ -100,6 +100,6 @@ if (!stopping && (await ready(platform, start("api", platform)))) {
   const listening = start("invitation", invitation, "--inspector-port", "0");
   if (await ready(invitation, listening)) {
     console.log("Platform: http://localhost:8787");
-    console.log(`Invitations: http://<address>.${BASE_HOST}`);
+    console.log(`Invitations: ${guestUrl("local", "<address>")}`);
   }
 }

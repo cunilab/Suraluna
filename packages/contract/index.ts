@@ -33,8 +33,17 @@ export type FieldError = { code: ErrorCode,
  */
 max?: number, };
 
-/** Guests open `<address>.<BASE_HOST>`. */
+/** The local base host: guests open `<address>.<BASE_HOST>`. */
 export const BASE_HOST = "localhost:8788";
+/**
+ * The address guests open, without the protocol: `<address>.<host>`, or
+ * `<host>/<address>` in an environment whose form is `path`.
+ */
+export const guestAddress = (
+  address: string,
+  host: string = BASE_HOST,
+  form: string = "host",
+) => (form === "path" ? `${host}/${address}` : `${address}.${host}`);
 export const ADDRESS_MIN = 3;
 export const ADDRESS_MAX = 50;
 export const RESERVED_ADDRESSES = [

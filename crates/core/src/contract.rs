@@ -55,8 +55,17 @@ fn contract() -> String {
         .collect::<String>();
     out += &format!(
         r#"
-/** Guests open `<address>.<BASE_HOST>`. */
+/** The local base host: guests open `<address>.<BASE_HOST>`. */
 export const BASE_HOST = "{host}";
+/**
+ * The address guests open, without the protocol: `<address>.<host>`, or
+ * `<host>/<address>` in an environment whose form is `path`.
+ */
+export const guestAddress = (
+  address: string,
+  host: string = BASE_HOST,
+  form: string = "host",
+) => (form === "path" ? `${{host}}/${{address}}` : `${{address}}.${{host}}`);
 export const ADDRESS_MIN = {min};
 export const ADDRESS_MAX = {max};
 export const RESERVED_ADDRESSES = [
