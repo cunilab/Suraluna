@@ -9,10 +9,11 @@ use suraluna_core::invitations::lifecycle::{InvitationState, published_state};
 use suraluna_core::invitations::wedding::content::WeddingContent;
 use suraluna_store::invitations::guest::Guests;
 use suraluna_themes::garden;
-use worker::{Date, Error, Method, Request, Response, Result};
+use worker::{Date, Error, Request, Response, Result};
 
 pub async fn serve(request: Request, guests: &Guests) -> Result<Response> {
-    if !matches!(request.method(), Method::Get | Method::Head) {
+    // The text as sent: workers-rs reads a method it does not know as GET.
+    if !matches!(request.inner().method().as_str(), "GET" | "HEAD") {
         return method_not_allowed();
     }
     if request.path() != "/" {
