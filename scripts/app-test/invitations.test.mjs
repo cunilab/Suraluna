@@ -8,7 +8,7 @@ import { firstSave } from "../../apps/web/src/invitations/api.ts";
 import { check } from "../../apps/web/src/invitations/wedding/check.ts";
 import { emptyContent } from "../../apps/web/src/invitations/wedding/content.ts";
 import { daysAfter, jakartaDay, threeMonthsAfter } from "./days.mjs";
-import { checkHtml, checkJson, navigate } from "./responses.mjs";
+import { checkHtml, checkJson } from "./responses.mjs";
 import { codePattern, startApp } from "./start-app.mjs";
 import { editKey, wedding, weddingDate, weddingYear } from "./wedding.mjs";
 
@@ -237,13 +237,6 @@ test("invitations", async (t) => {
       for (const left of ["Kepada Yth", "Konfirmasi Kehadiran", "Ucapan"]) {
         assert.ok(!html.includes(left), left);
       }
-      const opened = await navigate(at("/raka-dan-nadia"));
-      assert.equal(opened.status, 200, "a browser navigation reaches the page");
-      const head = await fetch(at("/raka-dan-nadia"), { method: "HEAD" });
-      assert.equal(head.status, 200);
-      const posted = await fetch(at("/raka-dan-nadia"), { method: "POST" });
-      assert.equal(posted.status, 405);
-      assert.equal(posted.headers.get("allow"), "GET, HEAD");
 
       // Online: content may change, the address may not.
       const online = await checkJson(await read(page.link), 200);

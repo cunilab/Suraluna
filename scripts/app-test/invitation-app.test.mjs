@@ -1,0 +1,242 @@
+// The invitation app: which host names show an invitation, that everything else
+// is one 404, that it only reads, and that the platform shows none.
+import assert from "node:assert/strict";
+import { readdir, readFile } from "node:fs/promises";
+import { test } from "node:test";
+import {
+  BASE_HOST,
+  RESERVED_ADDRESSES,
+} from "../../packages/contract/index.ts";
+import { daysAfter } from "./days.mjs";
+import { checkHeaders, checkHtml, navigate } from "./responses.mjs";
+import { startApp, startInvitationFiles } from "./start-app.mjs";
+
+const guestFiles = new URL("../../apps/invitation/public/", import.meta.url);
+
+/** Everything of an answer, without the headers that differ every time. */
+async function whole(response) {
+  const headers = Object.fromEntries(response.headers);
+  delete headers.date;
+  delete headers["cf-ray"];
+  return { status: response.status, headers, body: await response.text() };
+}
+
+test("the invitation app", async (t) => {
+  const app = await startApp(t);
+  const { at, visit, guest, draft, pay, db, row, setEnd, server } = app;
+  const { today, token } = app;
+
+  const online = await draft("raka-nadia");
+  await (await pay(online.code, "host-1")).text();
+  await draft("still-draft");
+  const deleted = await draft("already-gone");
+  await (await pay(deleted.code, "host-2")).text();
+  await setEnd(deleted.code, daysAfter(today, -31));
+
+  const unknown = await whole(await guest("nobody-here"));
+
+  await t.test("shows an invitation at its host name", async () => {
+    for (const host of [
+      `raka-nadia.${BASE_HOST}`,
+      "raka-nadia.localhost",
+      "raka-nadia.localhost:9999",
+      "RAKA-Nadia.LocalHost:8788",
+    ]) {
+      const html = await checkHtml(await visit(host), 200);
+      assert.match(html, /<title>Undangan Pernikahan Raka &amp; Nadia/, host);
+    }
+    // Chat apps add a query to a shared link.
+    await checkHtml(await guest("raka-nadia", "/?from=chat"), 200);
+    const head = await guest("raka-nadia", "/", { method: "HEAD" });
+    assert.equal(head.status, 200);
+    assert.equal(head.headers.get("cache-control"), "no-store");
+    assert.equal(await head.text(), "");
+  });
+
+  await t.test("has its own small 404", async () => {
+    assert.equal(unknown.status, 404);
+    assert.match(unknown.headers["content-type"], /^text\/html\b/);
+    const html = await checkHtml(await guest("nobody-here"), 404);
+    assert.match(html, /<h1>Halaman tidak ditemukan\.<\/h1>/);
+    assert.match(html, /<p lang="en">Page not found\.<\/p>/);
+    assert.doesNotMatch(html, /_next|beranda/, "no look of the platform");
+  });
+
+  await t.test("gives one 404 to every host without a page", async () => {
+    for (const host of [
+      // The base host alone, deeper names and other hosts.
+      BASE_HOST,
+      "localhost",
+      "a.raka-nadia.localhost",
+      "raka-nadia.a.localhost",
+      "raka-nadia.example.com",
+      "raka-nadia.localhost.example.com",
+      "raka-nadia.localhost.",
+      "raka-nadialocalhost",
+      "127.0.0.1:8788",
+      "[::1]:8788",
+      // Reserved and badly formed names.
+      "www.localhost",
+      "api.localhost",
+      "ab.localhost",
+      "-raka.localhost",
+      "raka--nadia.localhost",
+      "raka_nadia.localhost",
+      // Drafts and deleted invitations.
+      "still-draft.localhost",
+      "already-gone.localhost",
+    ]) {
+      assert.deepEqual(await whole(await visit(host)), unknown, host);
+    }
+  });
+
+  await t.test("keeps every reserved name free, also an old one", async () => {
+    // Saved before the name was reserved: the host name still shows nothing.
+    const old = await draft("was-free-once");
+    await (await pay(old.code, "host-3")).text();
+    await db
+      .prepare("UPDATE invitations SET address = 'docs' WHERE code = ?")
+      .bind(old.code)
+      .run();
+    for (const word of ["docs", ...RESERVED_ADDRESSES]) {
+      const answer = await whole(await guest(word));
+      assert.deepEqual(answer, unknown, word);
+    }
+  });
+
+  await t.test("has no other path and no API", async () => {
+    for (const path of [
+      "/raka-nadia",
+      "/api",
+      "/api/health",
+      "/api/invitations",
+      "/api/invitations/preview",
+      `/api/admin/invitations/${online.code}/payments`,
+      "//",
+      "/index.html",
+      "/404",
+      "/create",
+    ]) {
+      const response = await guest("raka-nadia", path, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      assert.deepEqual(await whole(response), unknown, path);
+    }
+  });
+
+  await t.test("answers only GET and HEAD, and writes nothing", async () => {
+    const everything = async () => [
+      (await db.prepare("SELECT * FROM invitations ORDER BY code").all())
+        .results,
+      (await db.prepare("SELECT * FROM payments").all()).results,
+    ];
+    const before = await everything();
+    for (const method of ["POST", "PUT", "PATCH", "DELETE", "OPTIONS"]) {
+      for (const path of [
+        "/",
+        "/api/invitations",
+        `/api/admin/invitations/${online.code}/payments`,
+      ]) {
+        const response = await guest("raka-nadia", path, {
+          method,
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: method === "OPTIONS" ? undefined : '{"transaction_number":"x"}',
+        });
+        assert.equal(response.status, 405, `${method} ${path}`);
+        assert.equal(response.headers.get("allow"), "GET, HEAD");
+        assert.equal(response.headers.get("cache-control"), "no-store");
+        assert.equal(response.headers.get("set-cookie"), null);
+        checkHeaders(response);
+        await response.text();
+      }
+    }
+    assert.deepEqual(await everything(), before);
+    for (const path of ["/", "/nothing"]) {
+      const response = await guest("raka-nadia", path);
+      assert.equal(response.headers.get("set-cookie"), null);
+      await response.text();
+    }
+  });
+
+  await t.test("fails safely and keeps names out of the logs", async () => {
+    const broken = await draft("broken-content");
+    await (await pay(broken.code, "host-4")).text();
+    const { content } = await row(broken.code);
+    const put = (value) =>
+      db
+        .prepare("UPDATE invitations SET content = ? WHERE code = ?")
+        .bind(value, broken.code)
+        .run();
+    await put("not JSON with Raka");
+    server.clearLogs();
+    const html = await checkHtml(await guest("broken-content"), 503);
+    assert.match(html, /terjadi kesalahan[^]*<p lang="en">Sorry/);
+    await put(content);
+    const logs = server.getLogs().map((entry) => entry.message);
+    assert.match(logs.join("\n"), /Request failed \(\w+\)/);
+    for (const value of ["broken-content", "Raka", BASE_HOST, broken.code]) {
+      assert.ok(!logs.join("\n").includes(value), `logged: ${value}`);
+    }
+  });
+
+  await t.test("is the only one that shows invitations", async () => {
+    // The platform answers an online invitation's old path like any unknown one.
+    const missing = await whole(await fetch(at("/nobody-here")));
+    assert.equal(missing.status, 404);
+    assert.match(missing.body, /Kembali ke beranda/);
+    assert.equal(missing.headers["cache-control"], "no-store");
+    for (const path of ["/raka-nadia", "/raka-nadia/", "/still-draft"]) {
+      const response = await fetch(at(path), { redirect: "manual" });
+      assert.deepEqual(await whole(response), missing, path);
+    }
+    const browser = await navigate(at("/raka-nadia"));
+    assert.equal(browser.status, 404);
+    assert.equal(browser.body, missing.body);
+    const posted = await fetch(at("/raka-nadia"), { method: "POST" });
+    assert.equal(posted.status, 404);
+    await posted.text();
+  });
+});
+
+test("the theme's files", async (t) => {
+  const file = await startInvitationFiles(t);
+  const app = await startApp(t, { migrate: false });
+  const paths = (
+    await readdir(guestFiles, { recursive: true, withFileTypes: true })
+  )
+    .filter((entry) => entry.isFile() && entry.name !== "_headers")
+    .map(
+      (entry) =>
+        `${entry.parentPath}/${entry.name}`
+          .replaceAll("\\", "/")
+          .split("/apps/invitation/public")[1],
+    );
+  assert.ok(paths.includes("/themes/garden/style.css"), paths.join());
+
+  for (const path of paths) {
+    const response = await file(path);
+    assert.equal(response.status, 200, path);
+    checkHeaders(response);
+    assert.doesNotMatch(
+      response.headers.get("content-security-policy"),
+      /unsafe/,
+    );
+    const bytes = Buffer.from(await response.arrayBuffer());
+    assert.deepEqual(bytes, await readFile(new URL(`.${path}`, guestFiles)));
+    // The preview loads the same files from the platform.
+    const preview = await fetch(app.at(path));
+    assert.deepEqual(Buffer.from(await preview.arrayBuffer()), bytes, path);
+  }
+
+  const posted = await file("/themes/garden/style.css", { method: "POST" });
+  assert.equal(posted.status, 405);
+  await posted.text();
+  for (const path of ["/_headers", "/themes/garden", "/nothing.css"]) {
+    const response = await file(path);
+    assert.equal(response.status, 404, path);
+    await response.text();
+  }
+});
