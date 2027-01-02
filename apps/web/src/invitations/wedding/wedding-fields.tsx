@@ -1,4 +1,5 @@
 // The fields that only a wedding invitation has.
+import { ZONES } from "@suraluna/contract";
 import { Button } from "@/components/ui/button";
 import { RadioPills } from "@/components/ui/radio-pills";
 import { Section } from "@/components/ui/section";
@@ -43,7 +44,7 @@ export function WeddingFields({
           legend={t.zone}
           name="zone"
           value={content.zone}
-          options={(["WIB", "WITA", "WIT"] as const).map((zone) => ({
+          options={ZONES.map((zone) => ({
             value: zone,
             label: zone,
           }))}

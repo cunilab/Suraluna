@@ -18,7 +18,7 @@ import {
   readDraft,
   type Draft,
 } from "@/invitations/draft";
-import type { Errors } from "@/invitations/errors";
+import { apiText, type Errors } from "@/invitations/errors";
 import { useInvitationMessages } from "@/invitations/messages";
 import { check } from "@/invitations/wedding/check";
 import {
@@ -258,12 +258,8 @@ export function useInvitation(mode: "new" | "edit") {
       setSuggestion(answer.suggestion ?? "");
     } else if (answer.error === "conflict") {
       setConflict(true);
-    } else if (answer.status === 410) {
-      setProblem(t.unavailable.closed);
-    } else if (answer.status === 404) {
-      setProblem(t.unavailable.unknown);
     } else {
-      setProblem(t.broken);
+      setProblem(answer.error ? apiText[answer.error](t) : t.broken);
     }
   }
 

@@ -100,7 +100,7 @@
     "share": "Bagikan alamat ini kepada tamu.",
     "guestLabel": "Alamat untuk tamu",
     "copyGuest": "Salin alamat",
-    "draft": "Halaman ini masih draf dan belum bisa dilihat tamu. Draf yang tidak diubah selama 30 hari akan dihapus.",
+    "draft": "Halaman ini masih draf dan belum bisa dilihat tamu. Draf yang tidak diubah selama {days} hari akan dihapus.",
     "laterAddress": "Alamat untuk tamu setelah terbit:"
   },
   "preview": {
@@ -121,7 +121,7 @@
     "invalid_time": "Pilih jam yang benar.",
     "end_equals_start": "Jam selesai harus berbeda dari jam mulai, atau kosongkan.",
     "invalid_map_link": "Pakai tautan Google Maps yang diawali https://, atau kosongkan.",
-    "address_format": "Pakai 3 sampai 50 huruf kecil, angka, atau tanda hubung. Awali dan akhiri dengan huruf atau angka.",
+    "address_format": "Pakai {min} sampai {max} huruf kecil, angka, atau tanda hubung. Awali dan akhiri dengan huruf atau angka.",
     "address_reserved": "Alamat ini dipakai sistem. Pilih alamat lain.",
     "address_fixed": "Alamat tidak bisa diubah setelah halaman terbit.",
     "address_taken": "Alamat ini sudah dipakai. Pilih alamat lain."

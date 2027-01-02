@@ -96,7 +96,7 @@
     "share": "Share this address with your guests.",
     "guestLabel": "Address for guests",
     "copyGuest": "Copy address",
-    "draft": "This page is still a draft and guests cannot see it. A draft that is not changed for 30 days is removed.",
+    "draft": "This page is still a draft and guests cannot see it. A draft that is not changed for {days} days is removed.",
     "laterAddress": "Address for guests once published:"
   },
   "preview": {
@@ -117,7 +117,7 @@
     "invalid_time": "Choose a valid time.",
     "end_equals_start": "The end time must differ from the start time, or leave it empty.",
     "invalid_map_link": "Use a Google Maps link that starts with https://, or leave it empty.",
-    "address_format": "Use 3 to 50 small letters, numbers or hyphens. Start and end with a letter or number.",
+    "address_format": "Use {min} to {max} small letters, numbers or hyphens. Start and end with a letter or number.",
     "address_reserved": "This address is used by the system. Choose another one.",
     "address_fixed": "The address cannot be changed once the page is published.",
     "address_taken": "This address is already taken. Choose another one."

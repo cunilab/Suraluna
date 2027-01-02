@@ -1,5 +1,6 @@
 packages:
   - apps/web
+  - packages/contract
 
 allowBuilds:
   esbuild: true

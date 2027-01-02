@@ -1,3 +1,4 @@
+import { KEEP_DAYS } from "@suraluna/contract";
 import { CopyLink } from "@/components/ui/copy-link";
 import { Notice } from "@/components/ui/notice";
 import { codeOf, type PrivateLink } from "@/invitations/api";
@@ -61,7 +62,7 @@ export function SavedPanel({
           <>
             <p>
               <strong className="font-heading">{payment.notOpen}</strong>{" "}
-              {t.draft}
+              {fill(t.draft, { days: KEEP_DAYS })}
             </p>
             <p>
               {t.laterAddress}{" "}

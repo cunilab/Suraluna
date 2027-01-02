@@ -1,8 +1,10 @@
 // The address guests open. The Worker checks it again and has the last word.
 
-export const ADDRESS_MAX = 50;
+import { ADDRESS_MAX, ADDRESS_MIN } from "@suraluna/contract";
 
-const shape = /^(?=.{3,50}$)[a-z0-9]+(-[a-z0-9]+)*$/;
+const shape = new RegExp(
+  `^(?=.{${ADDRESS_MIN},${ADDRESS_MAX}}$)[a-z0-9]+(-[a-z0-9]+)*$`,
+);
 
 export const isAddress = (address: string) => shape.test(address);
 

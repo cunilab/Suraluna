@@ -1,16 +1,24 @@
+import { ACCESS_MONTHS, JAKARTA_OFFSET_HOURS } from "@suraluna/contract";
+
 // The one offer. The Worker decides the real end date when a payment is
 // confirmed; this is what the form says before that.
 
 /** Today in Jakarta as YYYY-MM-DD, the day an invitation's rules count in. */
 export function jakartaToday(now = Date.now()): string {
-  return new Date(now + 7 * 3_600_000).toISOString().slice(0, 10);
+  return new Date(now + JAKARTA_OFFSET_HOURS * 3_600_000)
+    .toISOString()
+    .slice(0, 10);
 }
 
-/** Three calendar months later, on the last day of a shorter month. */
+/** The offer's calendar months later, on the last day of a shorter month. */
 export function offerEnd(start: string): string {
   const [year, month, day] = start.split("-").map(Number);
-  const lastDay = new Date(Date.UTC(year, month + 3, 0)).getUTCDate();
-  return new Date(Date.UTC(year, month + 2, Math.min(day, lastDay)))
+  const lastDay = new Date(
+    Date.UTC(year, month + ACCESS_MONTHS, 0),
+  ).getUTCDate();
+  return new Date(
+    Date.UTC(year, month - 1 + ACCESS_MONTHS, Math.min(day, lastDay)),
+  )
     .toISOString()
     .slice(0, 10);
 }
