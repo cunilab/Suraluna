@@ -85,6 +85,13 @@ export async function smokeTest({
       unknown.headers.get("content-type")?.startsWith("text/html"),
     `The invitation app gives ${unknown.status}, not its 404, for an unknown name.`,
   );
+
+  // The guests' Worker says yes only to the commit it runs.
+  const running = await ask(`${guests}/`, {
+    ...access,
+    "X-Expected-Commit": commit,
+  });
+  expect(running.status === 204, `The invitation app does not run ${commit}.`);
 }
 
 if (isMain(import.meta.url)) {
@@ -94,14 +101,14 @@ if (isMain(import.meta.url)) {
       "CLOUDFLARE_WORKERS_SUBDOMAIN",
       "CF_ACCESS_CLIENT_ID",
       "CF_ACCESS_CLIENT_SECRET",
-      "GITHUB_SHA",
+      "DEPLOY_COMMIT",
     ]);
     const check = () =>
       smokeTest({
         name,
         subdomain: values.CLOUDFLARE_WORKERS_SUBDOMAIN,
         access: accessHeaders(values),
-        commit: values.GITHUB_SHA,
+        commit: values.DEPLOY_COMMIT,
       });
     // A new version takes a moment to be everywhere.
     for (let attempt = 1; ; attempt++) {

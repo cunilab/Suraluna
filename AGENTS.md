@@ -19,7 +19,7 @@ Suraluna is an app platform, and the result is the invitation. The platform (`ap
 ## Rules
 
 - `apps/web` is the static Next.js app. Keep `output: "export"`. `apps/api` is the platform's Worker; it serves the web export as static assets.
-- `apps/invitation` is the guests' Worker. It only reads: no write, no API, no secret, no cookie, no cron. It reaches the database only through `store::invitations::guest`, which returns no draft and nothing private. It uses no Next.js file. The daily cleanup stays in `apps/api`.
+- `apps/invitation` is the guests' Worker. It only reads: no write, no API, no secret, no cookie, no cron. It reaches the database only through `store::invitations::guest`, which returns no draft and nothing private. It uses no Next.js file. Online it also says yes, with an empty 204, to a request that names the commit it runs, for the deploy's smoke test. The daily cleanup stays in `apps/api`.
 - Read a request's method from `request.inner().method()`; workers-rs reads one it does not know as GET.
 - Run `pnpm install`, then `pnpm dev` from the root; it starts the platform on `localhost:8787` and invitations on `<address>.localhost:8788`. Run `pnpm check` and `pnpm test:app` before opening a PR.
 - `/create` and `/edit` are the customer's form. Run `pnpm pay <code> <transaction-number>` after checking GoPay, with `--env staging` or `--env production` for an online database. `pnpm dev` creates the local admin token in the ignored `apps/api/.dev.vars` file when it is missing.
@@ -29,5 +29,5 @@ Suraluna is an app platform, and the result is the invitation. The platform (`ap
 - Derive the state of an invitation in `crates/core` using Jakarta calendar days. Manual GoPay confirmation publishes for three calendar months at Rp149,000. An online renewal adds to the end date, and a closed renewal starts from confirmation. Keep invitations through 30 full days after the end date or last draft change. Cron removes them and keeps their receipts.
 - Use the approved assets and colour roles in `brand/`. Web builds copy the assets they use. Keep `brand/tokens.css` as the source of platform colours and serve the fonts locally.
 - Keep the D1 ID a local placeholder, tests local, and noindex on. Keep secrets and private material out of this public repository.
-- Staging and production are defined only in `scripts/environments.mjs`. A merge to `main` deploys staging and a published release deploys production; the README says how. Account values and secrets come from the GitHub environments.
+- Staging and production are defined only in `scripts/environments.mjs`. A merge to `main` deploys staging and a published release deploys production; the README says how. Account values and secrets come from the GitHub environments. The GitHub environments are open only to `main`: production is always deployed by `main`'s own workflow file, which takes a release tag as data, never in a shell line.
 - A deploy applies migrations before the new code, and going back keeps them. So every migration must also work with the version before it: add, and do not rename, drop or tighten what that version still reads or writes.

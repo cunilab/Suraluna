@@ -1,8 +1,17 @@
 name: Deploy production
 
+# A published release only hands its tag to this workflow on `main`. What
+# decides and deploys is the file on `main`, and the `production` environment
+# is open to that branch alone. A run by hand on `main` takes a tag too.
 on:
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of a published release, such as v1.2.0
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -14,17 +23,18 @@ concurrency:
   queue: max
 
 jobs:
-  gate:
-    name: On main and passed staging
+  start:
+    name: Hand the release to main
+    if: github.event_name == 'release'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read
-      actions: read
+      actions: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          ref: main
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -32,7 +42,34 @@ jobs:
           package-manager-cache: false
       - env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: node scripts/release-gate.mjs
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: node scripts/release-gate.mjs start
+
+  gate:
+    name: Published, on main and passed staging
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      commit: ${{ steps.gate.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - id: gate
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: node scripts/release-gate.mjs check
 
   deploy:
     name: Deploy
@@ -41,11 +78,13 @@ jobs:
     timeout-minutes: 30
     environment: production
     env:
+      DEPLOY_COMMIT: ${{ needs.gate.outputs.commit }}
       NEXT_TELEMETRY_DISABLED: "1"
       WRANGLER_SEND_METRICS: "false"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.gate.outputs.commit }}
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:

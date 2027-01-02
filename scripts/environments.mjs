@@ -90,9 +90,10 @@ export function workerConfig(
       enabled: platform,
       logs: { enabled: platform, invocation_logs: false },
     },
+    // Both say which commit they run, so that the smoke test can tell.
     vars: platform
       ? { COMMIT: commit }
-      : { GUEST_FORM: guestForm, GUEST_HOST: guestHost },
+      : { COMMIT: commit, GUEST_FORM: guestForm, GUEST_HOST: guestHost },
     d1_databases: d1_databases.map((binding) => ({
       ...binding,
       database_name: database,
@@ -125,7 +126,10 @@ const shapes = {
   ADMIN_TOKEN: /^[!-~]{32,256}$/,
   CF_ACCESS_CLIENT_ID: /^\S+$/,
   CF_ACCESS_CLIENT_SECRET: /^\S+$/,
-  GITHUB_SHA: /^[0-9a-f]{40}$/,
+  // Not `GITHUB_SHA`: on a release that is the commit of `main`, not the tag's.
+  DEPLOY_COMMIT: /^[0-9a-f]{40}$/,
+  // A version tag, such as `v1.2.0`. Nothing a shell or a log reads as more.
+  RELEASE_TAG: /^v\d[0-9A-Za-z._+-]{0,98}$/,
   GITHUB_REPOSITORY: /^[\w.-]+\/[\w.-]+$/,
   GITHUB_TOKEN: /^\S+$/,
 };

@@ -26,7 +26,7 @@ export const sample = {
 };
 
 /** The real config of both apps, pointing at the release builds. */
-async function isolatedConfigs(t, environment) {
+async function isolatedConfigs(t, environment, invitationCommit) {
   const wranglerState = join(appRoot("api"), ".wrangler");
   await mkdir(wranglerState, { recursive: true });
   const directory = await mkdtemp(join(wranglerState, "app-test-"));
@@ -39,7 +39,11 @@ async function isolatedConfigs(t, environment) {
     const config =
       environment === "local"
         ? local
-        : workerConfig(app, environment, local, sample);
+        : workerConfig(app, environment, local, {
+            ...sample,
+            ...(app === "invitation" &&
+              invitationCommit && { commit: invitationCommit }),
+          });
     // Reuse the release build and keep local .dev.vars out of the harness.
     delete config.build;
     config.main = resolve(root, config.main);
@@ -69,9 +73,14 @@ async function cookieless(sent) {
 /** Closed again when `t` ends. */
 export async function startApp(
   t,
-  { migrate = true, guests = true, environment = "local" } = {},
+  {
+    migrate = true,
+    guests = true,
+    environment = "local",
+    invitationCommit,
+  } = {},
 ) {
-  const configs = await isolatedConfigs(t, environment);
+  const configs = await isolatedConfigs(t, environment, invitationCommit);
   const { guestHost, guestForm } = addresses(environment, sample.subdomain);
   const byPath = guestForm === "path";
   const cron = configs.api.config.triggers.crons[0];

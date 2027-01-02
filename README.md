@@ -166,18 +166,25 @@ is the one place that says how they differ. A deploy makes
 database, both Workers, smoke test.
 
 **Production** ([`release.yml`](.github/workflows/release.yml)), on a published
-release: refused unless the tag's commit is on `main` and a staging run passed
-for that exact commit; then refusals, build, migrations, both Workers, smoke
-test. When staging is still running, wait and re-run the release's run.
+release. The release only hands its tag to the same workflow on `main`, so what
+decides and deploys is always the file on `main`. It can be run there by hand
+with a tag too (_Actions → Deploy production → Run workflow_). A tag is `v` and
+a number, such as `v1.2.0`, and stands for one commit from start to end.
+Refused unless the release is published, that commit is on `main`, and the
+newest staging run of it deployed it and passed the smoke test. Then refusals,
+build, migrations, both Workers, smoke test. While staging is still running,
+wait and run it again.
 
 Each environment runs one deploy at a time, in order, and none is cancelled
 halfway. Before anything is built or changed, a deploy refuses a missing or
-badly formed value, and a database whose name is not the environment's, so the
-two environments can never share one. The smoke test
-([`smoke-test.mjs`](scripts/smoke-test.mjs)) writes nothing: every address
-refuses a visitor without the service token, the platform answers, the API
-reaches its database and runs the deployed commit, and the invitation app gives
-its 404 for an unknown name.
+badly formed value, a `workers.dev` label that is not the account's, and a
+database whose name is not the environment's, so the two environments can never
+share one. The smoke test ([`smoke-test.mjs`](scripts/smoke-test.mjs)) writes
+nothing: every address refuses a visitor without the service token, the platform
+answers, the API reaches its database, both Workers run the deployed commit, and
+the invitation app gives its 404 for an unknown name. The invitation app says
+which commit it runs only to who names it: a request with that commit in
+`X-Expected-Commit` gets an empty 204.
 
 ### Set up once
 
@@ -189,8 +196,10 @@ its 404 for an unknown name.
    for that environment's service token.
 3. Create the GitHub
    [environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)
-   `staging`, open only to the branch `main`, and `production`, open only to
-   release tags, best with a required reviewer. Each holds:
+   `staging` and `production`, each with _Selected branches and tags_ holding
+   only the branch `main`: no tag rule. Give `production` a required reviewer
+   if you want to approve each release, and let `main`, which production trusts,
+   change only through pull requests. Each environment holds:
 
 | Name                           | Kind     | What it is                                             |
 | ------------------------------ | -------- | ------------------------------------------------------ |
@@ -223,20 +232,56 @@ until you type `production`.
 
 A migration runs before the new code and stays when the code goes back, so each
 one works with the version before it. One step back is therefore safe; before
-going further back, read every migration in between.
+going further back, read every migration in between. Both Workers go back to the
+same release.
 
-- **Rebuild it.** Open the run of the release before and choose _Re-run all
-  jobs_: it deploys that commit again. GitHub allows this for
-  [30 days](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs);
-  after that, publish a new release on that commit. For staging, revert on
-  `main`.
-- **Faster, by hand.**
-  [`wrangler rollback`](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/)
-  `--name <Worker>`, once for each of the two Workers. It changes code,
-  static files and settings, never the database.
+- **Rebuild it.** Run _Deploy production_ by hand on `main` with the tag of the
+  release before. It needs that release still published and GitHub still holding
+  the staging run of its commit. For staging, revert on `main`.
+- **Faster, by hand**, with
+  [`wrangler rollback`](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/).
+  Every deploy names its version after its commit. Find the release's commit,
+  then in each list the version whose `Message` is that commit (the lists show
+  the ten newest; older ones are in the dashboard):
+
+  ```sh
+  git rev-list -n 1 v1.2.0
+  pnpm exec wrangler versions list --name suraluna
+  pnpm exec wrangler versions list --name suraluna-invitation
+  pnpm exec wrangler rollback <version ID> --name <Worker> -m "back to v1.2.0"
+  ```
+
+  Roll back both Workers. A version keeps its own settings and secrets, so after
+  a change of `ADMIN_TOKEN` rebuild instead. Staging's Workers end in
+  `-staging`.
+
+- **Check** that both run the same commit: under `Version(s)`, `Message` must
+  match.
+
+  ```sh
+  pnpm exec wrangler deployments status --name suraluna
+  pnpm exec wrangler deployments status --name suraluna-invitation
+  ```
+
 - **The database.** Leave it. [Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/)
   can put it back to a minute of the last 7 days (free plan), but that loses
   every write since, confirmed payments too.
+
+### When a deploy fails
+
+A deploy migrates the database, then sends up the platform, then the invitation
+app.
+
+- **It stopped between the two Workers.** The platform is new and the invitation
+  app old; the smoke test says which commit the invitation app does not run. Fix
+  the cause and run the failed job again: applied migrations are skipped and both
+  Workers go up. If that cannot work, roll the platform back to the release the
+  invitation app still runs.
+- **The very first deploy failed.** There is no version to go back to. Fix the
+  cause and run it again. Leave the database as it is. If the smoke test says an
+  address is not refused by Access, switch off that Worker's `workers.dev`
+  address in the dashboard until Access is right; the next deploy switches it on
+  again.
 
 ### When the domain is bought
 

@@ -16,6 +16,7 @@ import {
   environment,
   isMain,
   required,
+  userAgent,
   writeConfig,
 } from "./environments.mjs";
 
@@ -54,6 +55,35 @@ export function checkDatabase(name, id, databases) {
   }
 }
 
+/** The label goes into host names that get secrets: it must be the account's. */
+export async function checkSubdomain({
+  accountId,
+  token,
+  subdomain,
+  api = "https://api.cloudflare.com/client/v4",
+}) {
+  const response = await fetch(
+    `${api}/accounts/${accountId}/workers/subdomain`,
+    {
+      headers: { Authorization: `Bearer ${token}`, "User-Agent": userAgent },
+      signal: AbortSignal.timeout(30_000),
+    },
+  );
+  const label = response.ok
+    ? (await response.json()).result?.subdomain
+    : undefined;
+  if (!label) {
+    throw new Error(
+      `Cloudflare gave no workers.dev label for this account (${response.status}): register one, and check the token. Nothing is deployed.`,
+    );
+  }
+  if (label !== subdomain) {
+    throw new Error(
+      "CLOUDFLARE_WORKERS_SUBDOMAIN is not this account's workers.dev label. Nothing is deployed.",
+    );
+  }
+}
+
 function checkOwnDatabase(name, id) {
   const list = wrangler(["d1", "list", "--json"], {
     stdio: ["ignore", "pipe", "inherit"],
@@ -67,17 +97,29 @@ const toPublish = [
   "CLOUDFLARE_WORKERS_SUBDOMAIN",
   "D1_DATABASE_ID",
   "ADMIN_TOKEN",
-  "GITHUB_SHA",
+  "DEPLOY_COMMIT",
 ];
 
+/** What the account says about these values. It only reads. */
+async function checkAccount(name, values) {
+  await checkSubdomain({
+    accountId: values.CLOUDFLARE_ACCOUNT_ID,
+    token: values.CLOUDFLARE_API_TOKEN,
+    subdomain: values.CLOUDFLARE_WORKERS_SUBDOMAIN,
+    // Wrangler reads the same variable.
+    api: process.env.CLOUDFLARE_API_BASE_URL,
+  });
+  checkOwnDatabase(name, values.D1_DATABASE_ID);
+}
+
 /** Everything the whole deploy needs, the smoke test after it too. */
-function preflight(name) {
+async function preflight(name) {
   const values = required([
     ...toPublish,
     "CF_ACCESS_CLIENT_ID",
     "CF_ACCESS_CLIENT_SECRET",
   ]);
-  checkOwnDatabase(name, values.D1_DATABASE_ID);
+  await checkAccount(name, values);
   console.log(`${name}: ready to build.`);
 }
 
@@ -107,8 +149,8 @@ async function configs(name, { subdomain, databaseId, commit }) {
 
 async function publish(name) {
   const values = required(toPublish);
-  checkOwnDatabase(name, values.D1_DATABASE_ID);
-  const commit = values.GITHUB_SHA;
+  await checkAccount(name, values);
+  const commit = values.DEPLOY_COMMIT;
   const { api, invitation } = await configs(name, {
     subdomain: values.CLOUDFLARE_WORKERS_SUBDOMAIN,
     databaseId: values.D1_DATABASE_ID,
@@ -150,7 +192,7 @@ async function dryRun(name) {
     subdomain: process.env.CLOUDFLARE_WORKERS_SUBDOMAIN,
     databaseId:
       process.env.D1_DATABASE_ID || "11111111-1111-1111-1111-111111111111",
-    commit: process.env.GITHUB_SHA || "0".repeat(40),
+    commit: process.env.DEPLOY_COMMIT || "0".repeat(40),
   });
   for (const config of Object.values(paths)) {
     wrangler(["deploy", "--dry-run", "--config", config]);

@@ -316,6 +316,32 @@ async function invitationApp(t, { environment, opens, nothing, after }) {
     }
   });
 
+  await t.test("says yes to the commit it runs, and nothing else", async () => {
+    const asking = (commit) => ({ headers: { "X-Expected-Commit": commit } });
+    const ask = (address, commit, init) =>
+      guest(address, "/", { ...asking(commit), ...init });
+    // Only an online environment has a commit to say yes to.
+    if (environment === "local") {
+      const response = await ask("nobody-here", sample.commit);
+      assert.deepEqual(await whole(response), unknown);
+    } else {
+      const yes = await ask("nobody-here", sample.commit);
+      assert.equal(yes.status, 204);
+      checkHeaders(yes);
+      assert.equal(await yes.text(), "");
+      const posted = await ask("nobody-here", sample.commit, {
+        method: "POST",
+      });
+      assert.equal(posted.status, 405);
+      await posted.text();
+    }
+    for (const commit of ["f".repeat(40), sample.commit.slice(0, 39), ""]) {
+      const response = await ask("nobody-here", commit);
+      assert.deepEqual(await whole(response), unknown, commit);
+      await checkHtml(await ask("raka-nadia", commit), 200);
+    }
+  });
+
   await t.test("answers only GET and HEAD, and writes nothing", async () => {
     const before = await everything(db);
     for (const method of ["POST", "PUT", "PATCH", "DELETE", "OPTIONS"]) {
@@ -383,31 +409,7 @@ async function invitationApp(t, { environment, opens, nothing, after }) {
 
   if (environment !== "staging") return;
   await t.test("passes the smoke test behind Access", async () => {
-    const access = { "CF-Access-Client-Id": "a robot" };
-    const asked = [];
-    // Access in front of the real Workers: without its headers nobody gets in.
-    const send = (url, init) => {
-      if (!init.headers["CF-Access-Client-Id"]) {
-        const signIn = "https://team.cloudflareaccess.com/cdn-cgi/access/login";
-        return new Response(null, {
-          status: 302,
-          headers: { location: signIn },
-        });
-      }
-      const { host, pathname } = new URL(url);
-      asked.push(init.method ?? "GET");
-      return host === guestHost
-        ? visit(host, pathname)
-        : api(pathname, { headers: init.headers });
-    };
-    const check = (commit) =>
-      smokeTest({
-        name: "staging",
-        subdomain: sample.subdomain,
-        access,
-        commit,
-        send,
-      });
+    const { check, asked } = behindAccess(app);
     const before = await everything(db);
     await check(sample.commit);
     await assert.rejects(check("f".repeat(40)), /live commit is 0123456789/);
@@ -415,6 +417,49 @@ async function invitationApp(t, { environment, opens, nothing, after }) {
     assert.deepEqual([...new Set(asked)], ["GET"]);
   });
 }
+
+/** The smoke test of staging against the Workers of `app`, behind an Access. */
+function behindAccess({ visit, guestHost, api }) {
+  const access = { "CF-Access-Client-Id": "a robot" };
+  const asked = [];
+  // Without Access's headers nobody gets in.
+  const send = (url, init) => {
+    if (!init.headers["CF-Access-Client-Id"]) {
+      const signIn = "https://team.cloudflareaccess.com/cdn-cgi/access/login";
+      return new Response(null, {
+        status: 302,
+        headers: { location: signIn },
+      });
+    }
+    const { host, pathname } = new URL(url);
+    asked.push(init.method ?? "GET");
+    const { headers } = init;
+    return host === guestHost
+      ? visit(host, pathname, { headers })
+      : api(pathname, { headers });
+  };
+  const check = (commit) =>
+    smokeTest({
+      name: "staging",
+      subdomain: sample.subdomain,
+      access,
+      commit,
+      send,
+    });
+  return { check, asked };
+}
+
+test("the smoke test sees an old invitation app", async (t) => {
+  // The platform was sent up, the guests' Worker is still the one before.
+  const app = await startApp(t, {
+    environment: "staging",
+    invitationCommit: "f".repeat(40),
+  });
+  await assert.rejects(
+    behindAccess(app).check(sample.commit),
+    /^Error: The invitation app does not run 0123456789/,
+  );
+});
 
 test("static files and addresses by path, as online", async (t) => {
   const { token, platform, guests } = await startGuestsInFront(t);

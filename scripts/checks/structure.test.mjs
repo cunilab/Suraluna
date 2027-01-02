@@ -210,6 +210,7 @@ test("the invitation app only reads", () => {
     "invitations/address_lookup.rs: let text = |name| env.var(name).ok().map(|value| value.to_string());",
     "lib.rs: async fn fetch(request: Request, env: Env, _: Context) -> Result<Response> {",
     "lib.rs: let setting = Setting::of(&env);",
+    'lib.rs: let commit = env.var("COMMIT").ok().map(|value| value.to_string());',
     "lib.rs: let guests = Guests::new(env);",
   ];
   const source = join(root, "apps/invitation/src");
@@ -244,7 +245,7 @@ test("the invitation app only reads", () => {
   assert.deepEqual(
     touched,
     bindings,
-    "only the guests' door gets the bindings, the address setting its vars",
+    "only the guests' door gets the bindings; the Worker reads nothing but vars",
   );
 
   // No answer of its own sets a cookie; the app tests look at the answers.
