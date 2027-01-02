@@ -10,3 +10,4 @@ apps/web/public/brand/
 apps/web/public/themes/
 crates/themes/src/garden/*.html
 pnpm-lock.yaml
+packages/contract/index.ts

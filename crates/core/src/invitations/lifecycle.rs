@@ -3,7 +3,7 @@
 use chrono::{Days, NaiveDate};
 
 /// Whole days an invitation is kept after its end date or last draft change.
-const KEEP_DAYS: u64 = 30;
+pub const KEEP_DAYS: u64 = 30;
 
 /// The last day from which 30 whole subsequent calendar days have passed.
 pub fn deletion_cutoff(today: NaiveDate) -> Option<NaiveDate> {

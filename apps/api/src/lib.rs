@@ -9,6 +9,7 @@ mod response;
 mod router;
 mod themes;
 
+use suraluna_core::api_error::ApiError;
 use worker::wasm_bindgen::{JsValue, prelude::wasm_bindgen};
 use worker::worker_sys::{ScheduleContext, ScheduledEvent};
 use worker::{Context, Env, Request, Response, Result, console_error, console_log, event, js_sys};
@@ -27,7 +28,7 @@ async fn fetch(request: Request, env: Env, _: Context) -> Result<Response> {
         let kind: &'static str = error.into();
         console_error!("Request failed ({kind})");
         if api {
-            response::api_error(503, "unavailable")
+            response::api_error(503, ApiError::Unavailable)
         } else {
             themes::guest_page::failed()
         }

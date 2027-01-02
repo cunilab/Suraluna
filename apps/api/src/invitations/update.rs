@@ -7,6 +7,7 @@ use super::open::{Opened, open};
 use crate::response::{api_error, api_response};
 use serde::Deserialize;
 use serde_json::json;
+use suraluna_core::api_error::ApiError;
 use suraluna_core::invitations::field_error::ErrorCode;
 use suraluna_core::invitations::lifecycle::InvitationState;
 use suraluna_core::invitations::wedding::content::WeddingContent;
@@ -35,7 +36,7 @@ pub async fn update(mut request: Request, env: &Env) -> Result<Response> {
     };
     let mut errors = check(&mut input.content, &input.address);
     if input.revision != invitation.revision {
-        return api_error(409, "conflict");
+        return api_error(409, ApiError::Conflict);
     }
     if matches!(state, InvitationState::Online { .. })
         && invitation.address.as_deref() != Some(&input.address)
@@ -51,7 +52,7 @@ pub async fn update(mut request: Request, env: &Env) -> Result<Response> {
     let days = days::today()?;
     let content = to_text(&input.content)?;
     let Some(key_hash) = invitation.key_hash.as_deref() else {
-        return api_error(404, "not_found");
+        return api_error(404, ApiError::NotFound);
     };
     let saved = Saved {
         address: &input.address,
@@ -67,12 +68,12 @@ pub async fn update(mut request: Request, env: &Env) -> Result<Response> {
 
     // Something changed between the read and the write. Say what.
     let Some(current) = store::by_code(&db, &invitation.code).await? else {
-        return api_error(404, "not_found");
+        return api_error(404, ApiError::NotFound);
     };
     match current.dates().state_on(days.today) {
-        InvitationState::Deleted => api_error(404, "not_found"),
-        InvitationState::Closed => api_error(410, "invitation_closed"),
-        _ if current.revision != invitation.revision => api_error(409, "conflict"),
+        InvitationState::Deleted => api_error(404, ApiError::NotFound),
+        InvitationState::Closed => api_error(410, ApiError::InvitationClosed),
+        _ if current.revision != invitation.revision => api_error(409, ApiError::Conflict),
         InvitationState::Online { .. } if current.address.as_deref() != Some(&input.address) => {
             invalid(vec![address_error(ErrorCode::AddressFixed)])
         }

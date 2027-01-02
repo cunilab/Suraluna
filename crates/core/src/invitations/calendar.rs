@@ -4,11 +4,14 @@ use chrono::{DateTime, Datelike, NaiveDate, TimeDelta};
 
 const YEARS: std::ops::RangeInclusive<i32> = 2025..=2100;
 
+/// Jakarta has no daylight saving time.
+pub const JAKARTA_OFFSET_HOURS: i64 = 7;
+
 pub fn jakarta_day(unix_ms: i64) -> Option<NaiveDate> {
     Some(
         DateTime::from_timestamp_millis(unix_ms)?
             .naive_utc()
-            .checked_add_signed(TimeDelta::hours(7))?
+            .checked_add_signed(TimeDelta::hours(JAKARTA_OFFSET_HOURS))?
             .date(),
     )
 }

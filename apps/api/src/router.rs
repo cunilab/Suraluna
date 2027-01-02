@@ -5,6 +5,7 @@ use crate::payments::{confirm, owner_token};
 use crate::response::{api_error, api_response, method_not_allowed};
 use crate::themes::preview;
 use serde_json::json;
+use suraluna_core::api_error::ApiError;
 use worker::{Env, Method, Request, Response, Result};
 
 pub async fn route(request: Request, env: &Env) -> Result<Response> {
@@ -12,7 +13,7 @@ pub async fn route(request: Request, env: &Env) -> Result<Response> {
     if (path == "/api/admin" || path.starts_with("/api/admin/"))
         && !owner_token::authorized(&request, env)
     {
-        let mut response = api_error(401, "unauthorized")?;
+        let mut response = api_error(401, ApiError::Unauthorized)?;
         response.headers_mut().set("WWW-Authenticate", "Bearer")?;
         return Ok(response);
     }
@@ -45,7 +46,7 @@ pub async fn route(request: Request, env: &Env) -> Result<Response> {
                 }
                 confirm::confirm(request, env, code).await
             }
-            _ => api_error(404, "not_found"),
+            _ => api_error(404, ApiError::NotFound),
         },
     }
 }

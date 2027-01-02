@@ -7,6 +7,7 @@ use crate::invitations::field_error::FieldError;
 use crate::invitations::language::Language;
 use serde::{Deserialize, Serialize};
 
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WeddingContent {
