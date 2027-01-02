@@ -46,6 +46,13 @@ async function isolatedConfigs(t) {
   return { api, invitation };
 }
 
+/** The invitation app sets no cookie, in any answer a test gets from it. */
+async function cookieless(sent) {
+  const response = await sent;
+  assert.equal(response.headers.get("set-cookie"), null, "sets a cookie");
+  return response;
+}
+
 /** Closed again when `t` ends. */
 export async function startApp(t, { migrate = true, guests = true } = {}) {
   const configs = await isolatedConfigs(t);
@@ -65,10 +72,12 @@ export async function startApp(t, { migrate = true, guests = true } = {}) {
   const invitationApp = server.getWorker(configs.invitation.config.name);
   /** A request to the invitation app under any host name. */
   const visit = (host, path = "/", init = {}) =>
-    invitationApp.fetch(`http://${host}${path}`, {
-      redirect: "manual",
-      ...init,
-    });
+    cookieless(
+      invitationApp.fetch(`http://${host}${path}`, {
+        redirect: "manual",
+        ...init,
+      }),
+    );
 
   const at = (path) => new URL(path, url);
   const api = (path, { link, body, method = "GET", headers = {} } = {}) =>
@@ -177,5 +186,5 @@ export async function startInvitationFiles(t) {
   t.after(() => server.close());
   await server.listen();
   return (path, init) =>
-    server.fetch(`http://raka-nadia.${BASE_HOST}${path}`, init);
+    cookieless(server.fetch(`http://raka-nadia.${BASE_HOST}${path}`, init));
 }

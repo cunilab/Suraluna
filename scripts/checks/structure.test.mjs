@@ -243,6 +243,9 @@ test("the invitation app only reads", () => {
     "only the guests' door gets the bindings",
   );
 
+  // No answer of its own sets a cookie; the app tests look at the answers.
+  assert.deepEqual(offenders("apps/invitation/src", [/set-cookie/i]), []);
+
   // No other library, and no other binding than one database and the files.
   const manifest = read("apps/invitation/Cargo.toml");
   assert.deepEqual(
@@ -286,4 +289,46 @@ test("the invitation app only reads", () => {
     config.d1_databases.map((database) => Object.keys(database)),
     [["binding", "database_name", "database_id"]],
   );
+});
+
+test("the guests' door only reads", () => {
+  // The database is behind this one file, so what it has is listed here.
+  let code = read("crates/store/src/invitations/guest.rs");
+  code = code.replace(/\/\/.*$/gm, "");
+  // Its public names, and what could give its type more of them.
+  assert.deepEqual(
+    code
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => /\b(pub|impl|mod|macro_rules)\b/.test(line)),
+    [
+      "pub struct Published {",
+      "pub content: Option<String>,",
+      "pub end_date: NaiveDate,",
+      "pub struct Guests(Env);",
+      "impl Guests {",
+      "pub fn new(env: Env) -> Self {",
+      "pub async fn published(&self, address: &str, today: NaiveDate) -> Result<Option<Published>> {",
+    ],
+  );
+  // Nothing else of this or another crate comes in.
+  const uses = /\buse\s[^;]+;/g;
+  assert.deepEqual(code.match(uses), [
+    "use crate::bindings::{date, string};",
+    "use chrono::NaiveDate;",
+    "use serde::Deserialize;",
+    "use suraluna_core::invitations::lifecycle::deletion_cutoff;",
+    "use worker::{Env, Error, Result};",
+  ]);
+  assert.doesNotMatch(code.replace(uses, ""), /\b(crate|super|suraluna_\w+)::/);
+  // One statement, a SELECT, and the database gets that one only.
+  const [statement, ...others] = [...code.matchAll(/"([^"]*)"/g)].map((match) =>
+    match[1].trim(),
+  );
+  assert.match(statement, /^SELECT\b[^;]*$/);
+  assert.deepEqual(others, ["Invalid calendar date", "DB"]);
+  assert.deepEqual(code.match(/\b(d1|prepare|exec|batch|dump)\([^)]*\)/g), [
+    'd1("DB")',
+    "prepare(PUBLISHED)",
+  ]);
 });

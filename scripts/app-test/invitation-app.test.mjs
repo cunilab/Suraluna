@@ -23,6 +23,21 @@ async function whole(response) {
   return { status: response.status, headers, body: await response.text() };
 }
 
+/** Every table with its rows, and how the tables are made. */
+async function everything(db) {
+  const all = async (sql) => (await db.prepare(sql).all()).results;
+  // Names that start with `_cf_` are D1's own, and closed to us.
+  const schema = await all(
+    `SELECT type, name, sql FROM sqlite_schema
+     WHERE substr(name, 1, 4) <> '_cf_' ORDER BY name`,
+  );
+  const rows = {};
+  for (const { type, name } of schema) {
+    if (type === "table") rows[name] = await all(`SELECT * FROM "${name}"`);
+  }
+  return { schema, rows };
+}
+
 test("the invitation app", async (t) => {
   const app = await startApp(t);
   const { at, visit, guest, draft, pay, db, row, setEnd, server } = app;
@@ -159,6 +174,29 @@ test("the invitation app", async (t) => {
     }
   });
 
+  await t.test("changes nothing when guests look", async () => {
+    const closed = await draft("closed-page");
+    await (await pay(closed.code, "host-6")).text();
+    await setEnd(closed.code, daysAfter(today, -1));
+    const before = await everything(db);
+    assert.ok(before.rows.invitations.length && before.rows.payments.length);
+    for (const [address, status] of [
+      ["raka-nadia", 200],
+      ["closed-page", 410],
+      ["still-draft", 404],
+      ["nobody-here", 404],
+    ]) {
+      for (const method of ["GET", "HEAD"]) {
+        const response = await guest(address, "/", { method });
+        assert.equal(response.status, status, `${method} ${address}`);
+        checkHeaders(response);
+        await response.text();
+      }
+    }
+    await checkHtml(await guest("closed-page"), 410);
+    assert.deepEqual(await everything(db), before);
+  });
+
   await t.test("takes a method for what it says, not for GET", async () => {
     // workers-rs reads a method it does not know as GET.
     const methods = ["PROPFIND", "MKCOL"];
@@ -208,12 +246,7 @@ test("the invitation app", async (t) => {
   });
 
   await t.test("answers only GET and HEAD, and writes nothing", async () => {
-    const everything = async () => [
-      (await db.prepare("SELECT * FROM invitations ORDER BY code").all())
-        .results,
-      (await db.prepare("SELECT * FROM payments").all()).results,
-    ];
-    const before = await everything();
+    const before = await everything(db);
     for (const method of ["POST", "PUT", "PATCH", "DELETE", "OPTIONS"]) {
       for (const path of [
         "/",
@@ -231,17 +264,11 @@ test("the invitation app", async (t) => {
         assert.equal(response.status, 405, `${method} ${path}`);
         assert.equal(response.headers.get("allow"), "GET, HEAD");
         assert.equal(response.headers.get("cache-control"), "no-store");
-        assert.equal(response.headers.get("set-cookie"), null);
         checkHeaders(response);
         await response.text();
       }
     }
-    assert.deepEqual(await everything(), before);
-    for (const path of ["/", "/nothing"]) {
-      const response = await guest("raka-nadia", path);
-      assert.equal(response.headers.get("set-cookie"), null);
-      await response.text();
-    }
+    assert.deepEqual(await everything(db), before);
   });
 
   await t.test("fails safely and keeps names out of the logs", async () => {

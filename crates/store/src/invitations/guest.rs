@@ -1,5 +1,6 @@
 //! The one door for guests. It takes the database for itself and reads only
 //! what guests may see, so `apps/invitation` holds no database handle.
+//! `scripts/checks/structure.test.mjs` lists what this file may have.
 
 use crate::bindings::{date, string};
 use chrono::NaiveDate;
