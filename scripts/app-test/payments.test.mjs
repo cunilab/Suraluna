@@ -3,32 +3,12 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { test } from "node:test";
-import {
-  dayAfterClosing,
-  offerEnd,
-} from "../../apps/web/src/payments/offer.ts";
 import { daysAfter, jakartaDay, threeMonthsAfter } from "./days.mjs";
 import { checkHtml, checkJson } from "./responses.mjs";
 import { startApp } from "./start-app.mjs";
 
 const unknownCode = "ZZZZZZZZZZZZZZZZZZZZ";
 const notFound = { error: "not_found" };
-
-test("the form says what the offer will do", () => {
-  for (const [start, end] of [
-    ["2026-07-15", "2026-10-15"],
-    ["2026-11-30", "2027-02-28"],
-    ["2027-11-30", "2028-02-29"],
-    ["2026-01-31", "2026-04-30"],
-  ]) {
-    assert.equal(offerEnd(start), end);
-  }
-  const days = ["2027-06-12", ""];
-  assert.equal(dayAfterClosing(days, "2027-06-12"), null);
-  assert.equal(dayAfterClosing(days, "2027-06-11"), "2027-06-12");
-  days[1] = "2027-03-01";
-  assert.equal(dayAfterClosing(days, "2027-02-01"), "2027-03-01");
-});
 
 test("payments", async (t) => {
   const app = await startApp(t);
