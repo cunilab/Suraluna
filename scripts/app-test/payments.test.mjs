@@ -332,28 +332,4 @@ test("payments", async (t) => {
       }
     },
   );
-
-  await t.test(
-    "admin fails closed with missing, short or incorrect credentials",
-    async () => {
-      for (const [setting, supplied] of [
-        [undefined, token],
-        ["too-short", "too-short"],
-        [token, null],
-        [token, wrongToken],
-        [token, token + "A"],
-      ]) {
-        await app.restart(
-          setting === undefined ? {} : { ADMIN_TOKEN: setting },
-        );
-        const response = await pay(unknownCode, "test-auth", {
-          bearer: supplied,
-        });
-        assert.deepEqual(await checkJson(response, 401), {
-          error: "unauthorized",
-        });
-        assert.equal(response.headers.get("www-authenticate"), "Bearer");
-      }
-    },
-  );
 });

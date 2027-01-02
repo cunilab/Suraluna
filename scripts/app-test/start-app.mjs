@@ -1,5 +1,6 @@
 // The one way every test file starts the built app: both local Workers on one
-// database of their own. The build is shared; nothing is built here.
+// database of their own, or the platform alone. The build is shared; nothing is
+// built here.
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -46,14 +47,14 @@ async function isolatedConfigs(t) {
 }
 
 /** Closed again when `t` ends. */
-export async function startApp(t, { migrate = true } = {}) {
+export async function startApp(t, { migrate = true, guests = true } = {}) {
   const configs = await isolatedConfigs(t);
   const cron = configs.api.config.triggers.crons[0];
   const token = randomBytes(32).toString("hex");
   // The platform first. The invitation app gets no secret.
   const workers = (secrets) => [
     { configPath: configs.api.path, secrets },
-    { configPath: configs.invitation.path },
+    ...(guests ? [{ configPath: configs.invitation.path }] : []),
   ];
   const server = createTestHarness({
     workers: workers({ ADMIN_TOKEN: token }),
