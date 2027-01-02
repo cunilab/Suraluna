@@ -1,27 +1,29 @@
 # Suraluna
 
-Suraluna is an app platform, and the result is the invitation. The platform (`apps/web` and the API) is where customers make, pay for and manage their invitations, under the Suraluna brand. An invitation is the published page guests open, made by the Worker from saved content and a theme, in the language its customer chose.
+Suraluna is an app platform, and the result is the invitation. The platform (`apps/web` and `apps/api`) is where customers make, pay for and manage their invitations, under the Suraluna brand. An invitation is the published page guests open, made by `apps/invitation` from saved content and a theme, in the language its customer chose.
 
 ## Structure
 
 - Few top-level parts, then one folder per area with a short README, then one concept per file, at most about three folder levels inside a layer. No `utils`, `helpers` or `common` files; `lib/utils.ts` with `cn` is the only exception.
-- Areas: `invitations`, `payments`, `themes` (`themes/garden`). The same names in `crates/core/src`, `crates/store/src`, `apps/api/src` and `apps/web/src`, only where the area has code. Start with the area's README.
-- Dependencies point one way: `core` has no database or web code, `store` uses `core`, `api` uses both, `web` talks only to the API. `themes` may use `invitations`; `invitations` and `payments` do not use `themes`. In `apps/web`, `app/` holds only routes that join area parts. `pnpm check` watches this.
+- Areas: `invitations`, `payments`, `themes` (`themes/garden`). The same names in `crates/core/src`, `crates/store/src`, `apps/api/src`, `apps/invitation/src` and `apps/web/src`, only where the area has code. The `themes` area of the guest page is the crate `crates/themes`. Start with the area's README.
+- Dependencies point one way: `core` has no database or web code, `store` and `themes` use `core`, and `core` knows neither. `apps/api` and `apps/invitation` may use all three crates, never each other. `apps/web` uses only `packages/contract` and the API. `themes` may use `invitations`; `invitations` and `payments` do not use `themes`. In `apps/web`, `app/` holds only routes that join area parts. `pnpm check` watches this.
+- `packages/contract/index.ts` is generated from `core`. Never edit it; run `pnpm contract`. The website takes every shared value from it.
 - Words that are only true for weddings stay inside the content of a wedding invitation.
 
 ## Language
 
 - Code, files, folders, routes, ids, CSS names, tests, comments and documents are English.
-- Customers see Indonesian and English. All visible text is in message files, one per language and area (`apps/web/messages`, `crates/core/src/themes/messages`), never in components or Rust code. Use simple words. Server errors are codes.
+- Customers see Indonesian and English. All visible text is in message files, one per language and area (`apps/web/messages`, `crates/themes/src/messages`), never in components or Rust code. Use simple words. Server errors are codes.
 - The website is Indonesian at `/` and English at `/en`. The invitation's language is saved with its content. What a customer types is never translated.
 
 ## Rules
 
-- `apps/web` is the static Next.js app. Keep `output: "export"`. `apps/api` is the only Worker; it serves the web export as static assets.
-- Run `pnpm install`, then `pnpm dev` from the root. Run `pnpm check` and `pnpm test:app` before opening a PR.
+- `apps/web` is the static Next.js app. Keep `output: "export"`. `apps/api` is the platform's Worker; it serves the web export as static assets.
+- `apps/invitation` is the guests' Worker. It only reads: no write, no API, no secret, no cookie, no cron. It uses no Next.js file. The daily cleanup stays in `apps/api`.
+- Run `pnpm install`, then `pnpm dev` from the root; it starts the platform on `localhost:8787` and invitations on `<address>.localhost:8788`. Run `pnpm check` and `pnpm test:app` before opening a PR.
 - `/create` and `/edit` are the customer's form. Run `pnpm pay <code> <transaction-number>` after checking GoPay. `pnpm dev` creates the local admin token in the ignored `apps/api/.dev.vars` file when it is missing.
-- Only `apps/api/src/invitations/address_lookup.rs` finds an invitation by its address, so that a subdomain can replace the path later.
-- The guest page is `crates/core/src/themes/garden`. Escape everything a customer types, use no inline script or style, and keep the first load under 200 KB with under 5 KB of JavaScript. It uses nothing of the platform look but the "made with" mark.
+- An invitation's address is one label before the base host, `address::BASE_HOST` in `core`, the one place that sets it. Only `apps/invitation/src/invitations/address_lookup.rs` finds an invitation by its address. A name Suraluna needs for itself belongs in `address::RESERVED`.
+- The guest page is `crates/themes/src/garden`. Escape everything a customer types, use no inline script or style, and keep the first load under 200 KB with under 5 KB of JavaScript. It uses nothing of the platform look but the "made with" mark.
 - The private key stays after `#` in the edit link and only its hash is stored. Keep names, addresses, keys and page codes out of logs, and personal data out of payment rows.
 - Derive the state of an invitation in `crates/core` using Jakarta calendar days. Manual GoPay confirmation publishes for three calendar months at Rp149,000. An online renewal adds to the end date, and a closed renewal starts from confirmation. Keep invitations through 30 full days after the end date or last draft change. Cron removes them and keeps their receipts.
 - Use the approved assets and colour roles in `brand/`. Web builds copy the assets they use. Keep `brand/tokens.css` as the source of platform colours and serve the fonts locally.
