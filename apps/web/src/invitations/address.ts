@@ -6,6 +6,7 @@ import {
   BASE_HOST,
   RESERVED_ADDRESSES,
 } from "@suraluna/contract";
+import type { Errors } from "./errors.ts";
 
 /** The host name guests open. */
 export const guestHost = (address: string) => `${address}.${BASE_HOST}`;
@@ -20,6 +21,30 @@ export const isAddress = (address: string) => shape.test(address);
 export const isReserved = (address: string, saved = "") =>
   address !== saved &&
   (RESERVED_ADDRESSES as readonly string[]).includes(address);
+
+/** What is wrong with an address: its shape first, then whether it is free. */
+export function addressProblem(address: string, saved = "") {
+  if (!isAddress(address)) return "address_format" as const;
+  if (isReserved(address, saved)) return "address_reserved" as const;
+}
+
+/** What the form shows: a reserved name is said without waiting for a save. */
+export function shownErrors(
+  errors: Errors,
+  address: string,
+  saved: string,
+): Errors {
+  return addressProblem(address, saved) === "address_reserved"
+    ? { ...errors, address: { code: "address_reserved" } }
+    : errors;
+}
+
+/** The errors once the address is another one: the old one's is gone. */
+export function withoutAddressError(errors: Errors): Errors {
+  const others = { ...errors };
+  delete others.address;
+  return others;
+}
 
 const otherLetters: Record<string, string> = {
   æ: "ae",

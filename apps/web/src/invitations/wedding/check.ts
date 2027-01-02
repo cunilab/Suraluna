@@ -1,7 +1,7 @@
 // The checks the browser can make before it sends an invitation. The Worker
 // checks everything again (crates/core) and has the last word.
 import { LIMITS, type ErrorCode } from "@suraluna/contract";
-import { isAddress, isReserved } from "../address.ts";
+import { addressProblem } from "../address.ts";
 import type { Errors } from "../errors.ts";
 import type { WeddingContent } from "./content.ts";
 
@@ -50,7 +50,7 @@ export function check(
     }
   }
 
-  if (!isAddress(address)) fail("address", "address_format");
-  else if (isReserved(address, saved)) fail("address", "address_reserved");
+  const wrong = addressProblem(address, saved);
+  if (wrong) fail("address", wrong);
   return errors;
 }

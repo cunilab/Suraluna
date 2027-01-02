@@ -1,7 +1,7 @@
 // What the form holds, and how it is read and saved.
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { isReserved, slug } from "@/invitations/address";
+import { shownErrors, slug, withoutAddressError } from "@/invitations/address";
 import { apiProblem } from "@/invitations/api-problem";
 import {
   codeOf,
@@ -153,13 +153,20 @@ export function useInvitation(mode: "new" | "edit") {
     setSaved("");
     // The address follows the names until somebody types one.
     if (!addressTyped) {
-      setAddress(slug(`${next.groom.call} ${next.bride.call}`));
+      moveAddress(slug(`${next.groom.call} ${next.bride.call}`));
     }
+  }
+
+  /** What the last save said about another address does not hold for this one. */
+  function moveAddress(next: string) {
+    if (next === address) return;
+    setAddress(next);
+    setErrors(withoutAddressError);
   }
 
   function changeAddress(next: string) {
     edits.current += 1;
-    setAddress(next);
+    moveAddress(next);
     setAddressTyped(next !== "");
     setSuggestion("");
     setDirty(true);
@@ -279,10 +286,7 @@ export function useInvitation(mode: "new" | "edit") {
     savedAddress,
     revision,
     endDate,
-    // A reserved name is said at once, without waiting for a save.
-    errors: isReserved(address, savedAddress)
-      ? { ...errors, address: { code: "address_reserved" as const } }
-      : errors,
+    errors: shownErrors(errors, address, savedAddress),
     problem,
     saved,
     suggestion,

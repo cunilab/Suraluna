@@ -3,9 +3,12 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import {
+  addressProblem,
   isAddress,
   isReserved,
+  shownErrors,
   slug,
+  withoutAddressError,
 } from "../../apps/web/src/invitations/address.ts";
 import { apiProblem } from "../../apps/web/src/invitations/api-problem.ts";
 import { check } from "../../apps/web/src/invitations/wedding/check.ts";
@@ -94,4 +97,29 @@ test("the form says what the offer will do", () => {
   assert.equal(dayAfterClosing(days, "2027-06-11"), "2027-06-12");
   days[1] = "2027-03-01";
   assert.equal(dayAfterClosing(days, "2027-02-01"), "2027-03-01");
+});
+
+test("the form says a reserved name at once, after its shape", () => {
+  const saved = "raka-nadia";
+  const reserved = { address: { code: "address_reserved" } };
+  assert.deepEqual(shownErrors({}, "docs", saved), reserved);
+  assert.deepEqual(shownErrors({}, saved, saved), {});
+  // `en` is on the list and too short: saving calls it badly formed, so the
+  // form does not call it reserved before.
+  assert.equal(addressProblem("en", saved), "address_format");
+  assert.deepEqual(shownErrors({}, "en", saved), {});
+  assert.equal(check(wedding(), "en").address.code, "address_format");
+});
+
+test("another address leaves the old one's error behind", () => {
+  const groom = { code: "required" };
+  const refused = {
+    "groom.call": groom,
+    address: { code: "address_reserved" },
+  };
+  const typedBack = withoutAddressError(refused);
+  assert.deepEqual(typedBack, { "groom.call": groom });
+  assert.deepEqual(shownErrors(typedBack, "raka-nadia", "raka-nadia"), {
+    "groom.call": groom,
+  });
 });
