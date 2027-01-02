@@ -4,6 +4,7 @@ use super::{crypto, edit_key};
 use crate::clock::{day_at, now_ms};
 use crate::response::api_error;
 use subtle::ConstantTimeEq;
+use suraluna_core::api_error::ApiError;
 use suraluna_core::invitations::lifecycle::InvitationState;
 use suraluna_core::invitations::wedding::content::WeddingContent;
 use suraluna_store::invitations::Invitation;
@@ -19,7 +20,7 @@ pub struct Opened {
 /// The invitation of a private link that may still be changed, or the answer to
 /// give instead. A wrong key and an unknown code give the same answer.
 pub async fn open(request: &Request, env: &Env) -> Result<std::result::Result<Opened, Response>> {
-    let not_found = || api_error(404, "not_found").map(Err);
+    let not_found = || api_error(404, ApiError::NotFound).map(Err);
     let Some((code, key)) = edit_key::private_link(request) else {
         return not_found();
     };
@@ -36,7 +37,7 @@ pub async fn open(request: &Request, env: &Env) -> Result<std::result::Result<Op
     };
     match invitation.dates().state_on(day_at(now_ms())?) {
         InvitationState::Deleted => not_found(),
-        InvitationState::Closed => api_error(410, "invitation_closed").map(Err),
+        InvitationState::Closed => api_error(410, ApiError::InvitationClosed).map(Err),
         state => {
             let content = stored_content(&invitation)?;
             Ok(Ok(Opened {

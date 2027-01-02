@@ -1,23 +1,18 @@
 // The checks the browser can make before it sends an invitation. The Worker
 // checks everything again (crates/core) and has the last word.
-import { isAddress } from "../address.ts";
-import type { ErrorCode, Errors } from "../errors.ts";
+import { LIMITS, type ErrorCode } from "@suraluna/contract";
+import { addressProblem } from "../address.ts";
+import type { Errors } from "../errors.ts";
 import type { WeddingContent } from "./content.ts";
-
-export const limits = {
-  call: 30,
-  full: 60,
-  word: 24,
-  parents: 120,
-  name: 40,
-  place: 60,
-  location: 200,
-  map: 500,
-};
 
 const count = (text: string) => [...text].length;
 
-export function check(content: WeddingContent, address: string): Errors {
+/** `saved` is the address the saved invitation already has. */
+export function check(
+  content: WeddingContent,
+  address: string,
+  saved = "",
+): Errors {
   const errors: Errors = {};
   function fail(field: string, code: ErrorCode, max?: number) {
     errors[field] ??= max === undefined ? { code } : { code, max };
@@ -31,21 +26,22 @@ export function check(content: WeddingContent, address: string): Errors {
   for (const key of ["groom", "bride"] as const) {
     const person = content[key];
     for (const part of ["call", "full"] as const) {
-      text(`${key}.${part}`, person[part], limits[part]);
-      if (person[part].split(/\s+/).some((word) => count(word) > limits.word)) {
-        fail(`${key}.${part}`, "word_too_long", limits.word);
+      text(`${key}.${part}`, person[part], LIMITS.person[part]);
+      const { word } = LIMITS.person;
+      if (person[part].split(/\s+/).some((typed) => count(typed) > word)) {
+        fail(`${key}.${part}`, "word_too_long", word);
       }
     }
-    text(`${key}.parents`, person.parents, limits.parents, true);
+    text(`${key}.parents`, person.parents, LIMITS.person.parents, true);
   }
 
   for (const key of ["first", "second"] as const) {
     const event = content[key];
     if (!event) continue;
-    text(`${key}.name`, event.name, limits.name);
-    text(`${key}.place`, event.place, limits.place);
-    text(`${key}.address`, event.address, limits.location);
-    text(`${key}.map`, event.map, limits.map, true);
+    text(`${key}.name`, event.name, LIMITS.event.name);
+    text(`${key}.place`, event.place, LIMITS.event.place);
+    text(`${key}.address`, event.address, LIMITS.event.address);
+    text(`${key}.map`, event.map, LIMITS.event.map, true);
     if (!event.date) fail(`${key}.date`, "required");
     if (!event.start) fail(`${key}.start`, "required");
     // An end before the start is on the next day.
@@ -54,6 +50,7 @@ export function check(content: WeddingContent, address: string): Errors {
     }
   }
 
-  if (!isAddress(address)) fail("address", "address_format");
+  const wrong = addressProblem(address, saved);
+  if (wrong) fail("address", wrong);
   return errors;
 }

@@ -5,19 +5,22 @@ use crate::payments::{confirm, owner_token};
 use crate::response::{api_error, api_response, method_not_allowed};
 use crate::themes::preview;
 use serde_json::json;
-use worker::{Env, Method, Request, Response, Result};
+use suraluna_core::api_error::ApiError;
+use worker::{Env, Request, Response, Result};
 
 pub async fn route(request: Request, env: &Env) -> Result<Response> {
     let path = request.path();
     if (path == "/api/admin" || path.starts_with("/api/admin/"))
         && !owner_token::authorized(&request, env)
     {
-        let mut response = api_error(401, "unauthorized")?;
+        let mut response = api_error(401, ApiError::Unauthorized)?;
         response.headers_mut().set("WWW-Authenticate", "Bearer")?;
         return Ok(response);
     }
+    // The text as sent: workers-rs reads a method it does not know as GET.
+    let method = request.inner().method();
     match path.as_str() {
-        "/api/health" if request.method() == Method::Get => {
+        "/api/health" if method == "GET" => {
             let database = match env.d1("DB") {
                 Ok(db) => suraluna_store::is_ready(&db).await.is_ok(),
                 Err(_) => false,
@@ -28,24 +31,22 @@ pub async fn route(request: Request, env: &Env) -> Result<Response> {
             )
         }
         "/api/health" => method_not_allowed("GET"),
-        "/api/invitations" => match request.method() {
-            Method::Get => read::read(request, env).await,
-            Method::Post => create::create(request, env).await,
-            Method::Put => update::update(request, env).await,
+        "/api/invitations" => match method.as_str() {
+            "GET" => read::read(request, env).await,
+            "POST" => create::create(request, env).await,
+            "PUT" => update::update(request, env).await,
             _ => method_not_allowed("GET, POST, PUT"),
         },
-        "/api/invitations/preview" if request.method() == Method::Get => {
-            preview::preview(request, env).await
-        }
+        "/api/invitations/preview" if method == "GET" => preview::preview(request, env).await,
         "/api/invitations/preview" => method_not_allowed("GET"),
         _ => match path.split('/').collect::<Vec<_>>().as_slice() {
             ["", "api", "admin", "invitations", code, "payments"] if code::is_valid(code) => {
-                if request.method() != Method::Post {
+                if method != "POST" {
                     return method_not_allowed("POST");
                 }
                 confirm::confirm(request, env, code).await
             }
-            _ => api_error(404, "not_found"),
+            _ => api_error(404, ApiError::NotFound),
         },
     }
 }

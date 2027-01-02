@@ -1,14 +1,17 @@
-//! The only Worker. It answers `/api` and the guest pages; the website's files
-//! are served beside it as static assets.
+//! The platform's Worker. It answers `/api` and removes old invitations each
+//! day; the website's files are served beside it as static assets. Guests are
+//! answered by `apps/invitation`.
 
 mod clock;
 mod invitations;
 mod json_body;
+mod not_found;
 mod payments;
 mod response;
 mod router;
 mod themes;
 
+use suraluna_core::api_error::ApiError;
 use worker::wasm_bindgen::{JsValue, prelude::wasm_bindgen};
 use worker::worker_sys::{ScheduleContext, ScheduledEvent};
 use worker::{Context, Env, Request, Response, Result, console_error, console_log, event, js_sys};
@@ -20,17 +23,13 @@ async fn fetch(request: Request, env: Env, _: Context) -> Result<Response> {
     let result = if api {
         router::route(request, &env).await
     } else {
-        themes::guest_page::serve(request, &env).await
+        not_found::not_found(&env).await
     };
     result.or_else(|error| {
         // Log the variant name only. Error messages may contain request or D1 values.
         let kind: &'static str = error.into();
         console_error!("Request failed ({kind})");
-        if api {
-            response::api_error(503, "unavailable")
-        } else {
-            themes::guest_page::failed()
-        }
+        response::api_error(503, ApiError::Unavailable)
     })
 }
 

@@ -14,6 +14,7 @@ serde_json = "1"
 subtle = { version = "2.6.1", default-features = false }
 suraluna-core = { path = "../../crates/core" }
 suraluna-store = { path = "../../crates/store" }
+suraluna-themes = { path = "../../crates/themes" }
 web-sys = { version = "0.3", features = ["Crypto", "SubtleCrypto", "WorkerGlobalScope"] }
 worker.workspace = true
 

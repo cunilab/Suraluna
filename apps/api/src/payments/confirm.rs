@@ -5,6 +5,7 @@ use crate::json_body::{self, BodyError};
 use crate::response::{api_error, api_response};
 use serde::Deserialize;
 use serde_json::json;
+use suraluna_core::api_error::ApiError;
 use suraluna_core::invitations::lifecycle::InvitationState;
 use suraluna_core::payments::renewal::paid_through;
 use suraluna_store::payments::{self as store, Receipt};
@@ -21,14 +22,14 @@ struct PaymentInput {
 pub async fn confirm(mut request: Request, env: &Env, code: &str) -> Result<Response> {
     let input = match json_body::read::<PaymentInput>(&mut request, MAX_BODY_BYTES).await {
         Ok(input) => input,
-        Err(BodyError::TooLarge) => return api_error(413, "body_too_large"),
-        Err(BodyError::Invalid) => return api_error(400, "invalid_json"),
+        Err(BodyError::TooLarge) => return api_error(413, ApiError::BodyTooLarge),
+        Err(BodyError::Invalid) => return api_error(400, ApiError::InvalidJson),
     };
     let transaction = input.transaction_number;
     if !(1..=128).contains(&transaction.len())
         || !transaction.bytes().all(|byte| byte.is_ascii_graphic())
     {
-        return api_error(400, "invalid_transaction_number");
+        return api_error(400, ApiError::InvalidTransactionNumber);
     }
 
     let db = env.d1("DB")?;
@@ -36,7 +37,7 @@ pub async fn confirm(mut request: Request, env: &Env, code: &str) -> Result<Resp
         let invitation = suraluna_store::invitations::by_code(&db, code).await?;
         let confirmed_at_ms = now_ms();
         let today = day_at(confirmed_at_ms)?;
-        let mut error = (404, "not_found");
+        let mut error = (404, ApiError::NotFound);
         if let Some(invitation) = invitation {
             let dates = invitation.dates();
             let state = dates.state_on(today);
@@ -56,7 +57,7 @@ pub async fn confirm(mut request: Request, env: &Env, code: &str) -> Result<Resp
                     // Another write changed the dates before our batch could apply.
                     continue;
                 }
-                error = (409, "invitation_incomplete");
+                error = (409, ApiError::InvitationIncomplete);
             }
         }
         return match store::receipt(&db, &transaction).await? {
@@ -64,12 +65,12 @@ pub async fn confirm(mut request: Request, env: &Env, code: &str) -> Result<Resp
             None => api_error(error.0, error.1),
         };
     }
-    api_error(503, "unavailable")
+    api_error(503, ApiError::Unavailable)
 }
 
 fn answer(code: &str, receipt: Receipt) -> Result<Response> {
     if receipt.invitation_code != code {
-        return api_error(409, "transaction_already_used");
+        return api_error(409, ApiError::TransactionAlreadyUsed);
     }
     api_response(
         200,

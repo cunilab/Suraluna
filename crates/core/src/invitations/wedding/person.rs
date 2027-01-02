@@ -9,6 +9,7 @@ pub const FULL_NAME_MAX: usize = 60;
 pub const NAME_WORD_MAX: usize = 24;
 pub const PARENTS_MAX: usize = 120;
 
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Person {

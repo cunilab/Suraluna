@@ -1,7 +1,7 @@
 {
   "title": "Harga dan masa tayang",
-  "price": "Rp149.000",
-  "offer": ", halaman online 3 bulan sejak diterbitkan. Setelah itu halaman ditutup, lalu dihapus 30 hari kemudian.",
+  "price": "Rp{price}",
+  "offer": ", halaman online {months} bulan sejak diterbitkan. Setelah itu halaman ditutup, lalu dihapus {days} hari kemudian.",
   "notOpen": "Pembayaran belum dibuka.",
   "code": "Kode halaman untuk pemilik Suraluna:",
   "closing": {

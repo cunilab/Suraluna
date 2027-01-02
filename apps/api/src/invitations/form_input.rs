@@ -4,6 +4,7 @@ use crate::json_body::{self, BodyError};
 use crate::response::{api_error, api_response};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
+use suraluna_core::api_error::ApiError;
 use suraluna_core::invitations::address;
 use suraluna_core::invitations::field_error::{ErrorCode, FieldError};
 use suraluna_core::invitations::wedding::content::WeddingContent;
@@ -20,18 +21,19 @@ pub async fn body<T: DeserializeOwned>(
         .get("Content-Type")?
         .is_some_and(|value| value.starts_with("application/json"));
     if !is_json {
-        return api_error(415, "unsupported_media_type").map(Err);
+        return api_error(415, ApiError::UnsupportedMediaType).map(Err);
     }
     match json_body::read(request, MAX_BODY_BYTES).await {
         Ok(input) => Ok(Ok(input)),
-        Err(BodyError::TooLarge) => api_error(413, "body_too_large").map(Err),
-        Err(BodyError::Invalid) => api_error(400, "invalid_json").map(Err),
+        Err(BodyError::TooLarge) => api_error(413, ApiError::BodyTooLarge).map(Err),
+        Err(BodyError::Invalid) => api_error(400, ApiError::InvalidJson).map(Err),
     }
 }
 
-pub fn check(content: &mut WeddingContent, address: &str) -> Vec<FieldError> {
+/// `held` is the address the saved invitation already has.
+pub fn check(content: &mut WeddingContent, address: &str, held: Option<&str>) -> Vec<FieldError> {
     let mut errors = content.check();
-    if let Some(code) = address::problem(address) {
+    if let Some(code) = address::problem_for(address, held) {
         errors.push(address_error(code));
     }
     errors
@@ -52,7 +54,7 @@ pub fn invalid(errors: Vec<FieldError>) -> Result<Response> {
     }
     api_response(
         422,
-        json!({ "error": "invalid", "fields": Value::Object(fields) }),
+        json!({ "error": ApiError::Invalid, "fields": Value::Object(fields) }),
     )
 }
 

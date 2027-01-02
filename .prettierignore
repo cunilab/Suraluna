@@ -6,7 +6,10 @@ out/
 node_modules/
 target/
 apps/api/build/
+apps/invitation/build/
+apps/invitation/public/
 apps/web/public/brand/
 apps/web/public/themes/
-crates/core/src/themes/garden/*.html
+crates/themes/src/garden/*.html
 pnpm-lock.yaml
+packages/contract/index.ts

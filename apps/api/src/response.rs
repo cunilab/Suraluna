@@ -1,6 +1,7 @@
 //! The answers the Worker makes itself, and their security headers.
 
 use serde_json::{Value, json};
+use suraluna_core::api_error::ApiError;
 use worker::{Headers, Response, Result};
 
 pub fn api_response(status: u16, body: Value) -> Result<Response> {
@@ -12,12 +13,12 @@ pub fn api_response(status: u16, body: Value) -> Result<Response> {
     Ok(response)
 }
 
-pub fn api_error(status: u16, error: &str) -> Result<Response> {
+pub fn api_error(status: u16, error: ApiError) -> Result<Response> {
     api_response(status, json!({ "error": error }))
 }
 
 pub fn method_not_allowed(method: &str) -> Result<Response> {
-    let mut response = api_error(405, "method_not_allowed")?;
+    let mut response = api_error(405, ApiError::MethodNotAllowed)?;
     response.headers_mut().set("Allow", method)?;
     Ok(response)
 }

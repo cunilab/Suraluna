@@ -1,6 +1,5 @@
 //! The customer's side of the API. See README.md.
 
-pub mod address_lookup;
 mod address_taken;
 pub mod cleanup;
 pub mod code;

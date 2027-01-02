@@ -1,0 +1,28 @@
+{
+  "valid": [
+    "abc",
+    "raka-nadia",
+    "a1-2b-3c",
+    "123",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "www",
+    "docs"
+  ],
+  "invalid": [
+    "",
+    "ab",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "-abc",
+    "abc-",
+    "a--bc",
+    "Raka",
+    "raka_nadia",
+    "raka nadia",
+    "raka.nadia",
+    "raka/nadia",
+    "andré",
+    "<script>",
+    "raka-nadia\n",
+    " abc"
+  ]
+}

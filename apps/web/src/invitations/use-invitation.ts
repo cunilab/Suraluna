@@ -1,7 +1,8 @@
 // What the form holds, and how it is read and saved.
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { slug } from "@/invitations/address";
+import { shownErrors, slug, withoutAddressError } from "@/invitations/address";
+import { apiProblem } from "@/invitations/api-problem";
 import {
   codeOf,
   firstSave,
@@ -152,13 +153,20 @@ export function useInvitation(mode: "new" | "edit") {
     setSaved("");
     // The address follows the names until somebody types one.
     if (!addressTyped) {
-      setAddress(slug(`${next.groom.call} ${next.bride.call}`));
+      moveAddress(slug(`${next.groom.call} ${next.bride.call}`));
     }
+  }
+
+  /** What the last save said about another address does not hold for this one. */
+  function moveAddress(next: string) {
+    if (next === address) return;
+    setAddress(next);
+    setErrors(withoutAddressError);
   }
 
   function changeAddress(next: string) {
     edits.current += 1;
-    setAddress(next);
+    moveAddress(next);
     setAddressTyped(next !== "");
     setSuggestion("");
     setDirty(true);
@@ -198,7 +206,7 @@ export function useInvitation(mode: "new" | "edit") {
     setSaved("");
     setSuggestion("");
     setConflict(false);
-    const found = check(content, address);
+    const found = check(content, address, savedAddress);
     if (Object.keys(found).length > 0) return showErrors(found);
     setErrors({});
     setSaving(true);
@@ -258,12 +266,8 @@ export function useInvitation(mode: "new" | "edit") {
       setSuggestion(answer.suggestion ?? "");
     } else if (answer.error === "conflict") {
       setConflict(true);
-    } else if (answer.status === 410) {
-      setProblem(t.unavailable.closed);
-    } else if (answer.status === 404) {
-      setProblem(t.unavailable.unknown);
     } else {
-      setProblem(t.broken);
+      setProblem(apiProblem(answer.error, t));
     }
   }
 
@@ -282,7 +286,7 @@ export function useInvitation(mode: "new" | "edit") {
     savedAddress,
     revision,
     endDate,
-    errors,
+    errors: shownErrors(errors, address, savedAddress),
     problem,
     saved,
     suggestion,

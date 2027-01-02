@@ -1,7 +1,7 @@
+import { LIMITS } from "@suraluna/contract";
 import { Field } from "@/components/ui/field";
 import { useErrorText, type Errors } from "@/invitations/errors";
 import { useInvitationMessages } from "@/invitations/messages";
-import { limits } from "@/invitations/wedding/check";
 import type { Event } from "@/invitations/wedding/content";
 import { fill } from "@/site/fill";
 
@@ -51,7 +51,7 @@ export function EventFields({
         type="url"
         inputMode="url"
         optional={messages.optional}
-        hint={fill(t.mapHint, { max: limits.map })}
+        hint={fill(t.mapHint, { max: LIMITS.event.map })}
       />
     </>
   );

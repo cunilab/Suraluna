@@ -3,6 +3,7 @@
 use crate::response::api_response;
 use chrono::Datelike;
 use serde_json::json;
+use suraluna_core::api_error::ApiError;
 use suraluna_core::invitations::address;
 use suraluna_core::invitations::calendar::parse_date;
 use suraluna_core::invitations::wedding::content::WeddingContent;
@@ -26,6 +27,6 @@ pub async fn address_taken(
     let suggestion = candidates.iter().find(|address| !held.contains(address));
     api_response(
         409,
-        json!({ "error": "address_taken", "suggestion": suggestion }),
+        json!({ "error": ApiError::AddressTaken, "suggestion": suggestion }),
     )
 }

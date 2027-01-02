@@ -1,15 +1,14 @@
-// What guests see: safe, light, in the customer's language, and nothing for an
-// address that has no invitation.
+// What guests see: safe, light and in the customer's language.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { daysAfter } from "./days.mjs";
-import { checkHtml, checkJson, navigate } from "./responses.mjs";
-import { startApp } from "./start-app.mjs";
+import { checkHtml, checkJson } from "./responses.mjs";
+import { startApp, startInvitationFiles } from "./start-app.mjs";
 import { wedding, weddingYear } from "./wedding.mjs";
 
 test("themes", async (t) => {
   const app = await startApp(t);
-  const { at, create, save, read, preview, guest, draft, pay } = app;
+  const { create, save, read, preview, guest, draft, pay } = app;
   const { db, row, setEnd, today } = app;
 
   await t.test("shows HTML and script in any field as plain text", async () => {
@@ -82,13 +81,14 @@ test("themes", async (t) => {
   await t.test("keeps the guest page light", async () => {
     const page = await draft("lightweight");
     await checkJson(await pay(page.code, "light-1"), 200);
+    const file = await startInvitationFiles(t);
     const size = async (path) => {
-      const response = await fetch(at(path));
+      const response = await file(path);
       assert.equal(response.status, 200, path);
       return (await response.arrayBuffer()).byteLength;
     };
     const html = await checkHtml(await guest("lightweight"), 200);
-    const css = await (await fetch(at("/themes/garden/fonts.css"))).text();
+    const css = await (await file("/themes/garden/fonts.css")).text();
     const linked = [...html.matchAll(/(?:href|src)="(\/[^"#]+)"/g)].map(
       (match) => match[1],
     );
@@ -114,51 +114,6 @@ test("themes", async (t) => {
     assert.ok(script <= 5 * 1024, `${script} bytes of JavaScript`);
     assert.ok(total + extra <= 200 * 1024, `${total + extra} bytes`);
   });
-
-  await t.test(
-    "answers drafts, deleted pages and unknown paths with one 404",
-    async () => {
-      await draft("still-draft");
-      const deleted = await draft("already-gone");
-      await checkJson(await pay(deleted.code, "gone-1"), 200);
-      await setEnd(deleted.code, daysAfter(today, -31));
-
-      const answer = async (path) => {
-        const response = await fetch(at(path));
-        const headers = Object.fromEntries(response.headers);
-        delete headers.date;
-        delete headers["cf-ray"];
-        return {
-          status: response.status,
-          headers,
-          body: await response.text(),
-        };
-      };
-      const unknown = await answer("/nobody-here");
-      assert.equal(unknown.status, 404);
-      assert.match(unknown.headers["content-type"], /^text\/html\b/);
-      assert.equal(unknown.headers["cache-control"], "no-store");
-      assert.equal(unknown.headers["x-robots-tag"], "noindex, nofollow");
-      assert.match(
-        unknown.headers["content-security-policy"],
-        /frame-ancestors 'none'/,
-      );
-      assert.match(unknown.body, /Halaman tidak ditemukan/);
-      assert.match(unknown.body, /<p lang="en"[^>]*>Page not found\./);
-      for (const path of [
-        "/still-draft",
-        "/already-gone",
-        "/nobody/here",
-        "/Still-Draft",
-        "/x",
-      ]) {
-        assert.deepEqual(await answer(path), unknown, path);
-      }
-      const browser = await navigate(at("/still-draft"));
-      assert.equal(browser.status, 404);
-      assert.equal(browser.body, unknown.body);
-    },
-  );
 
   await t.test(
     "shows an invitation in the language it is saved with",
@@ -229,28 +184,6 @@ test("themes", async (t) => {
       );
     },
   );
-
-  await t.test("opens a guest link that ends with a slash", async () => {
-    const page = await draft("with-slash");
-    await checkJson(await pay(page.code, "slash-1"), 200);
-    for (const [path, target] of [
-      ["with-slash/", "/with-slash"],
-      ["with-slash/?from=chat", "/with-slash?from=chat"],
-      // The same for an address nobody has, so it tells nothing.
-      ["nobody-here/", "/nobody-here"],
-    ]) {
-      const response = await guest(path);
-      assert.equal(response.status, 308, path);
-      assert.equal(response.headers.get("location"), target);
-      await response.text();
-    }
-    await checkHtml(await fetch(at("/with-slash/")), 200);
-    const browser = await navigate(at("/with-slash/"));
-    assert.equal(browser.status, 308);
-    const unknown = await fetch(at("/nobody-here/"));
-    assert.equal(unknown.status, 404);
-    await unknown.text();
-  });
 
   await t.test("accepts an event that ends after midnight", async () => {
     const late = wedding((c) => {

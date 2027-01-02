@@ -11,6 +11,7 @@ pub const PLACE_MAX: usize = 60;
 pub const LOCATION_MAX: usize = 200;
 pub const LOCATION_LINES_MAX: usize = 4;
 
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Event {

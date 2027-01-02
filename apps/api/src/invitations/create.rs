@@ -7,6 +7,7 @@ use crate::response::{api_error, api_response};
 use serde::Deserialize;
 use serde_json::json;
 use subtle::ConstantTimeEq;
+use suraluna_core::api_error::ApiError;
 use suraluna_core::invitations::lifecycle::InvitationState;
 use suraluna_core::invitations::wedding::content::WeddingContent;
 use suraluna_store::invitations::{self as store, Saved};
@@ -30,9 +31,9 @@ pub async fn create(mut request: Request, env: &Env) -> Result<Response> {
         .and_then(edit_key::bearer)
         .filter(|key| edit_key::is_valid(key))
     else {
-        return api_error(400, "invalid_edit_key");
+        return api_error(400, ApiError::InvalidEditKey);
     };
-    let errors = check(&mut input.content, &input.address);
+    let errors = check(&mut input.content, &input.address, None);
     if !errors.is_empty() {
         return invalid(errors);
     }
@@ -66,8 +67,8 @@ pub async fn create(mut request: Request, env: &Env) -> Result<Response> {
         {
             let dates = row.dates();
             return match dates.state_on(days.today) {
-                InvitationState::Deleted => api_error(404, "not_found"),
-                InvitationState::Closed => api_error(410, "invitation_closed"),
+                InvitationState::Deleted => api_error(404, ApiError::NotFound),
+                InvitationState::Closed => api_error(410, ApiError::InvitationClosed),
                 _ => api_response(
                     200,
                     json!({
@@ -85,5 +86,5 @@ pub async fn create(mut request: Request, env: &Env) -> Result<Response> {
             return address_taken(&db, &input.address, &input.content, days).await;
         }
     }
-    api_error(503, "unavailable")
+    api_error(503, ApiError::Unavailable)
 }

@@ -1,10 +1,50 @@
 // The address guests open. The Worker checks it again and has the last word.
 
-export const ADDRESS_MAX = 50;
+import {
+  ADDRESS_MAX,
+  ADDRESS_MIN,
+  BASE_HOST,
+  RESERVED_ADDRESSES,
+} from "@suraluna/contract";
+import type { Errors } from "./errors.ts";
 
-const shape = /^(?=.{3,50}$)[a-z0-9]+(-[a-z0-9]+)*$/;
+/** The host name guests open. */
+export const guestHost = (address: string) => `${address}.${BASE_HOST}`;
+
+const shape = new RegExp(
+  `^(?=.{${ADDRESS_MIN},${ADDRESS_MAX}}$)[a-z0-9]+(-[a-z0-9]+)*$`,
+);
 
 export const isAddress = (address: string) => shape.test(address);
+
+/** A saved invitation keeps its address, also one that is reserved by now. */
+export const isReserved = (address: string, saved = "") =>
+  address !== saved &&
+  (RESERVED_ADDRESSES as readonly string[]).includes(address);
+
+/** What is wrong with an address: its shape first, then whether it is free. */
+export function addressProblem(address: string, saved = "") {
+  if (!isAddress(address)) return "address_format" as const;
+  if (isReserved(address, saved)) return "address_reserved" as const;
+}
+
+/** What the form shows: a reserved name is said without waiting for a save. */
+export function shownErrors(
+  errors: Errors,
+  address: string,
+  saved: string,
+): Errors {
+  return addressProblem(address, saved) === "address_reserved"
+    ? { ...errors, address: { code: "address_reserved" } }
+    : errors;
+}
+
+/** The errors once the address is another one: the old one's is gone. */
+export function withoutAddressError(errors: Errors): Errors {
+  const others = { ...errors };
+  delete others.address;
+  return others;
+}
 
 const otherLetters: Record<string, string> = {
   æ: "ae",

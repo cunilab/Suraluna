@@ -1,114 +1,21 @@
 // A customer makes an invitation and comes back to it with the private link.
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
-import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
-import { slug } from "../../apps/web/src/invitations/address.ts";
 import { firstSave } from "../../apps/web/src/invitations/api.ts";
 import { check } from "../../apps/web/src/invitations/wedding/check.ts";
-import { emptyContent } from "../../apps/web/src/invitations/wedding/content.ts";
 import { daysAfter, jakartaDay, threeMonthsAfter } from "./days.mjs";
-import { checkHtml, checkJson, navigate } from "./responses.mjs";
+import { checkHtml, checkJson } from "./responses.mjs";
 import { codePattern, startApp } from "./start-app.mjs";
 import { editKey, wedding, weddingDate, weddingYear } from "./wedding.mjs";
 
 const webOut = new URL("../../apps/web/out/", import.meta.url);
-const migrations = new URL("../../crates/store/migrations/", import.meta.url);
 const version = (
   await readFile(new URL("../../apps/api/Cargo.toml", import.meta.url), "utf8")
 ).match(/^version = "([^"]+)"$/m)[1];
 const unknownCode = "ZZZZZZZZZZZZZZZZZZZZ";
 const notFound = { error: "not_found" };
 const closedText = "Halaman ini sudah ditutup. Terima kasih sudah mampir.</h1>";
-
-test("the browser makes sensible addresses and the same checks", () => {
-  assert.equal(slug("Raka Nadia"), "raka-nadia");
-  assert.equal(slug("  André  & Zoë! "), "andre-zoe");
-  assert.equal(
-    slug("Nur'aini Đỗ Søren Łukasz ß"),
-    "nuraini-do-soren-lukasz-ss",
-  );
-  assert.equal(slug("İpek 新 ✿"), "ipek");
-  assert.equal(slug(`${"a".repeat(49)} b`), "a".repeat(49));
-  assert.deepEqual(check(wedding(), "raka-nadia"), {});
-  const midnight = wedding((c) => (c.first.end = "00:30"));
-  assert.deepEqual(check(midnight, "raka-nadia"), {});
-  const same = wedding((c) => (c.first.end = c.first.start));
-  assert.deepEqual(check(same, "raka-nadia"), {
-    "first.end": { code: "end_equals_start" },
-  });
-  assert.deepEqual(Object.keys(check(emptyContent, "a")).sort(), [
-    "address",
-    "bride.call",
-    "bride.full",
-    "first.address",
-    "first.date",
-    "first.name",
-    "first.place",
-    "first.start",
-    "groom.call",
-    "groom.full",
-  ]);
-});
-
-test("a database from step 2 keeps its invitations and payments after the upgrade", async () => {
-  const db = new DatabaseSync(":memory:");
-  const files = (await readdir(migrations)).sort();
-  const run = async (file) =>
-    db.exec(await readFile(new URL(file, migrations), "utf8"));
-  const rows = (sql) =>
-    db
-      .prepare(sql)
-      .all()
-      .map((row) => ({ ...row }));
-  const pay = (transaction, table, code, end) =>
-    db.exec(
-      `INSERT INTO payments (transaction_number, ${table}, amount_idr, method, confirmed_at_ms, end_date)
-       VALUES ('${transaction}', '${code}', 149000, 'gopay_manual', 1, '${end}')`,
-    );
-
-  for (const file of files.filter((file) => file < "0003")) await run(file);
-  db.exec(`INSERT INTO pages VALUES ('A', '2027-01-01', NULL),
-           ('B', '2027-01-01', NULL)`);
-  pay("before", "page_code", "B", "2027-04-01");
-  for (const file of files.filter((file) => file >= "0003")) await run(file);
-
-  assert.deepEqual(
-    rows("SELECT code, end_date, address, revision FROM invitations"),
-    [
-      { code: "A", end_date: null, address: null, revision: 0 },
-      { code: "B", end_date: "2027-04-01", address: null, revision: 0 },
-    ],
-  );
-  assert.deepEqual(
-    rows("SELECT transaction_number, invitation_code FROM payments"),
-    [{ transaction_number: "before", invitation_code: "B" }],
-  );
-  // The trigger follows the new names, both ways.
-  pay("after", "invitation_code", "A", "2027-05-01");
-  assert.deepEqual(rows("SELECT end_date FROM invitations WHERE code = 'A'"), [
-    { end_date: "2027-05-01" },
-  ]);
-  assert.throws(
-    () => pay("nobody", "invitation_code", "Z", "2027-05-01"),
-    /payment needs an invitation/,
-  );
-  assert.deepEqual(
-    rows(
-      `SELECT name, tbl_name FROM sqlite_schema
-       WHERE type IN ('index', 'trigger') AND sql IS NOT NULL ORDER BY name`,
-    ),
-    [
-      { name: "apply_payment", tbl_name: "payments" },
-      { name: "draft_cleanup", tbl_name: "invitations" },
-      { name: "invitations_by_address", tbl_name: "invitations" },
-      { name: "invitations_by_key", tbl_name: "invitations" },
-      { name: "paid_cleanup", tbl_name: "invitations" },
-      { name: "payments_by_invitation", tbl_name: "payments" },
-    ],
-  );
-  assert.deepEqual(rows("PRAGMA integrity_check"), [{ integrity_check: "ok" }]);
-});
 
 test("invitations", async (t) => {
   const app = await startApp(t, { migrate: false });
@@ -237,13 +144,6 @@ test("invitations", async (t) => {
       for (const left of ["Kepada Yth", "Konfirmasi Kehadiran", "Ucapan"]) {
         assert.ok(!html.includes(left), left);
       }
-      const opened = await navigate(at("/raka-dan-nadia"));
-      assert.equal(opened.status, 200, "a browser navigation reaches the page");
-      const head = await fetch(at("/raka-dan-nadia"), { method: "HEAD" });
-      assert.equal(head.status, 200);
-      const posted = await fetch(at("/raka-dan-nadia"), { method: "POST" });
-      assert.equal(posted.status, 405);
-      assert.equal(posted.headers.get("allow"), "GET, HEAD");
 
       // Online: content may change, the address may not.
       const online = await checkJson(await read(page.link), 200);

@@ -1,3 +1,4 @@
+import type { ApiError } from "@suraluna/contract";
 import type { Errors } from "@/invitations/errors";
 import type { WeddingContent } from "@/invitations/wedding/content";
 
@@ -17,7 +18,7 @@ export type StoredInvitation = {
 
 export type Answer = {
   status: number;
-  error?: string;
+  error?: ApiError;
   fields?: Errors;
   suggestion?: string | null;
   code?: string;

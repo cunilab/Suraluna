@@ -1,7 +1,7 @@
+import { LANGUAGES, type Language } from "@suraluna/contract";
 import { RadioPills } from "@/components/ui/radio-pills";
 import { Section } from "@/components/ui/section";
 import { useInvitationMessages } from "@/invitations/messages";
-import type { Language } from "@/site/language";
 
 /** The language of what guests read, whatever the language of this website. */
 export function LanguageSection({
@@ -20,10 +20,10 @@ export function LanguageSection({
         legendHidden
         name="language"
         value={value}
-        options={[
-          { value: "id", label: t.id },
-          { value: "en", label: t.en },
-        ]}
+        options={LANGUAGES.map((language) => ({
+          value: language,
+          label: t[language],
+        }))}
         onValue={onValue}
       />
     </Section>

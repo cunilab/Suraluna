@@ -1,18 +1,17 @@
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Section } from "@/components/ui/section";
+import { guestHost } from "@/invitations/address";
 import { useErrorText } from "@/invitations/errors";
 import { useInvitationMessages } from "@/invitations/messages";
 import type { InvitationForm } from "@/invitations/use-invitation";
 import { fill } from "@/site/fill";
-import { useOrigin } from "@/site/use-origin";
 
 export function AddressSection({ invitation }: { invitation: InvitationForm }) {
   const t = useInvitationMessages().address;
   const errorText = useErrorText();
-  const host = useOrigin().replace(/^https?:\/\//, "");
   const { address, endDate, suggestion } = invitation;
-  const url = `${host}/${address || t.example}`;
+  const url = guestHost(address || t.example);
   return (
     <Section title={t.title}>
       <Field

@@ -1,48 +1,83 @@
-// The one way every test file starts the built app: one local Worker with its
-// own database. The build is shared; nothing is built here.
+// The one way every test file starts the built app: both local Workers on one
+// database of their own, or the platform alone. The build is shared; nothing is
+// built here.
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createTestHarness } from "wrangler";
+import { BASE_HOST } from "../../packages/contract/index.ts";
 import { jakartaDay } from "./days.mjs";
 import { checkJson } from "./responses.mjs";
 import { editKey, wedding } from "./wedding.mjs";
 
-const apiRoot = fileURLToPath(new URL("../../apps/api/", import.meta.url));
+const appRoot = (app) =>
+  fileURLToPath(new URL(`../../apps/${app}/`, import.meta.url));
 export const codePattern = /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{20}$/;
 
-async function isolatedConfig(t) {
-  const wranglerState = join(apiRoot, ".wrangler");
+/** The real config of both apps, pointing at the release builds. */
+async function isolatedConfigs(t) {
+  const wranglerState = join(appRoot("api"), ".wrangler");
   await mkdir(wranglerState, { recursive: true });
   const directory = await mkdtemp(join(wranglerState, "app-test-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
-  const config = JSON.parse(
-    await readFile(join(apiRoot, "wrangler.json"), "utf8"),
+  const isolate = async (app) => {
+    const root = appRoot(app);
+    const config = JSON.parse(
+      await readFile(join(root, "wrangler.json"), "utf8"),
+    );
+    // Reuse the release build and keep local .dev.vars out of the harness.
+    delete config.build;
+    config.main = resolve(root, config.main);
+    config.assets.directory = resolve(root, config.assets.directory);
+    for (const db of config.d1_databases) {
+      if (db.migrations_dir) {
+        db.migrations_dir = resolve(root, db.migrations_dir);
+      }
+    }
+    const path = join(directory, `${app}.json`);
+    await writeFile(path, JSON.stringify(config));
+    return { path, config };
+  };
+  const [api, invitation] = await Promise.all(
+    ["api", "invitation"].map(isolate),
   );
-  // Reuse the release build and keep local .dev.vars out of the harness.
-  delete config.build;
-  config.main = resolve(apiRoot, config.main);
-  config.assets.directory = resolve(apiRoot, config.assets.directory);
-  for (const db of config.d1_databases) {
-    db.migrations_dir = resolve(apiRoot, db.migrations_dir);
-  }
-  const path = join(directory, "wrangler.json");
-  await writeFile(path, JSON.stringify(config));
-  return { path, cron: config.triggers.crons[0] };
+  return { api, invitation };
+}
+
+/** The invitation app sets no cookie, in any answer a test gets from it. */
+async function cookieless(sent) {
+  const response = await sent;
+  assert.equal(response.headers.get("set-cookie"), null, "sets a cookie");
+  return response;
 }
 
 /** Closed again when `t` ends. */
-export async function startApp(t, { migrate = true } = {}) {
-  const { path: configPath, cron } = await isolatedConfig(t);
+export async function startApp(t, { migrate = true, guests = true } = {}) {
+  const configs = await isolatedConfigs(t);
+  const cron = configs.api.config.triggers.crons[0];
   const token = randomBytes(32).toString("hex");
+  // The platform first. The invitation app gets no secret.
+  const workers = (secrets) => [
+    { configPath: configs.api.path, secrets },
+    ...(guests ? [{ configPath: configs.invitation.path }] : []),
+  ];
   const server = createTestHarness({
-    workers: [{ configPath, secrets: { ADMIN_TOKEN: token } }],
+    workers: workers({ ADMIN_TOKEN: token }),
   });
   t.after(() => server.close());
   let { url } = await server.listen();
-  const worker = server.getWorker();
+  const worker = server.getWorker(configs.api.config.name);
+  const invitationApp = server.getWorker(configs.invitation.config.name);
+  /** A request to the invitation app under any host name. */
+  const visit = (host, path = "/", init = {}) =>
+    cookieless(
+      invitationApp.fetch(`http://${host}${path}`, {
+        redirect: "manual",
+        ...init,
+      }),
+    );
 
   const at = (path) => new URL(path, url);
   const api = (path, { link, body, method = "GET", headers = {} } = {}) =>
@@ -69,15 +104,16 @@ export async function startApp(t, { migrate = true } = {}) {
     server,
     worker,
     cron,
-    configPath,
+    configs,
     token,
     at,
+    visit,
     api,
     create,
     today: jakartaDay(),
     /** Starts again with another owner token, or none. */
     async restart(secrets) {
-      await server.update({ workers: [{ configPath, secrets }] });
+      await server.update({ workers: workers(secrets) });
       ({ url } = await server.listen());
     },
     save: (link, revision, address, content = wedding()) =>
@@ -88,7 +124,9 @@ export async function startApp(t, { migrate = true } = {}) {
       }),
     read: (link) => api("/api/invitations", { link }),
     preview: (link) => api("/api/invitations/preview", { link }),
-    guest: (path) => fetch(at(`/${path}`), { redirect: "manual" }),
+    /** What a guest of this invitation gets. */
+    guest: (address, path, init) =>
+      visit(`${address}.${BASE_HOST}`, path, init),
     /** A saved draft with its private link. */
     async draft(address = `test-${editKey().slice(0, 12)}`, content) {
       const key = editKey();
@@ -133,4 +171,20 @@ export async function startApp(t, { migrate = true } = {}) {
   };
   if (migrate) await app.migrate();
   return app;
+}
+
+/**
+ * The invitation app alone, closed again when `t` ends. Only here does the
+ * harness serve its static files: a second Worker gets requests straight. It
+ * has no tables, so ask it for files only.
+ */
+export async function startInvitationFiles(t) {
+  const { invitation } = await isolatedConfigs(t);
+  const server = createTestHarness({
+    workers: [{ configPath: invitation.path }],
+  });
+  t.after(() => server.close());
+  await server.listen();
+  return (path, init) =>
+    cookieless(server.fetch(`http://raka-nadia.${BASE_HOST}${path}`, init));
 }

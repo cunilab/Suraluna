@@ -14,13 +14,6 @@ pub async fn by_code(db: &D1Database, code: &str) -> Result<Option<Invitation>> 
         .await
 }
 
-pub async fn by_address(db: &D1Database, address: &str) -> Result<Option<Invitation>> {
-    db.prepare(format!("{COLUMNS} WHERE address = ?"))
-        .bind(&[string(address)])?
-        .first(None)
-        .await
-}
-
 pub async fn by_key_hash(db: &D1Database, key_hash: &str) -> Result<Option<Invitation>> {
     db.prepare(format!("{COLUMNS} WHERE key_hash = ?"))
         .bind(&[string(key_hash)])?

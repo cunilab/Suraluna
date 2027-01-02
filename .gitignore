@@ -8,6 +8,9 @@ next-env.d.ts
 apps/web/public/brand/
 apps/web/public/themes/
 apps/api/build/
+apps/invitation/build/
+apps/invitation/public/brand/
+apps/invitation/public/themes/
 /target/
 /.tools/
 /.warren/

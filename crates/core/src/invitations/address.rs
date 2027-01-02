@@ -6,72 +6,121 @@ use super::field_error::ErrorCode;
 pub const MIN: usize = 3;
 pub const MAX: usize = 50;
 
-/// Every path of the site, and names that must not look like a customer's
+/// Guests open an invitation at `<address>.<BASE_HOST>`. It is set only here:
+/// the invitation app reads it here, the website and the scripts read it from
+/// the contract.
+pub const BASE_HOST: &str = "localhost:8788";
+
+/// Every path of the site, every name that Suraluna needs as a subdomain of its
+/// own, such as for mail, and names that must not look like a customer's
 /// invitation.
-const RESERVED: &[&str] = &[
+pub const RESERVED: &[&str] = &[
     "404",
+    "abuse",
     "account",
+    "accounts",
     "admin",
     "administrator",
     "akun",
     "api",
     "app",
     "assets",
+    "auth",
+    "autoconfig",
     "autodiscover",
+    "backup",
     "bantuan",
     "bayar",
     "beranda",
+    "beta",
     "billing",
     "blog",
+    "bounce",
     "brand",
     "buat",
-    "create",
     "cdn",
+    "checkout",
+    "contact",
+    "create",
     "daftar",
     "dashboard",
     "demo",
     "dev",
+    "docs",
+    "download",
     "edit",
+    "email",
     "en",
     "favicon",
+    "files",
     "fonts",
     "ftp",
     "halaman",
     "harga",
     "health",
     "help",
+    "hostmaster",
     "id",
+    "images",
     "imap",
+    "img",
     "index",
     "info",
+    "internal",
     "kebijakan",
     "kontak",
     "localhost",
     "login",
+    "logs",
     "mail",
+    "mailer",
     "masuk",
+    "media",
+    "metrics",
+    "monitor",
+    "mta-sts",
+    "mx1",
+    "mx2",
+    "news",
+    "newsletter",
+    "no-reply",
+    "noreply",
     "not-found",
     "ns1",
     "ns2",
+    "ns3",
+    "ns4",
     "official",
+    "openpgpkey",
     "owner",
     "pages",
     "pay",
     "payment",
     "pemilik",
     "pop",
+    "portal",
+    "postmaster",
+    "preview",
+    "privacy",
     "privasi",
     "promo",
+    "proxy",
     "public",
     "register",
     "resmi",
     "robots",
     "root",
+    "sandbox",
     "secure",
+    "security",
+    "send",
+    "server",
     "shop",
+    "signin",
     "signup",
     "sitemap",
     "smtp",
+    "sso",
     "staging",
     "static",
     "status",
@@ -81,11 +130,18 @@ const RESERVED: &[&str] = &[
     "system",
     "taman",
     "tentang",
+    "terms",
     "test",
     "themes",
     "ubah",
     "undangan",
+    "upload",
+    "uploads",
+    "vpn",
+    "web",
     "webmail",
+    "webmaster",
+    "wpad",
     "www",
 ];
 
@@ -115,6 +171,13 @@ pub fn problem(address: &str) -> Option<ErrorCode> {
     }
 }
 
+/// Why an invitation may not have this address, if that is so. Reserved names
+/// are refused when an address is chosen or changed: an invitation that already
+/// has its address keeps it, also when the name was reserved later.
+pub fn problem_for(address: &str, held: Option<&str>) -> Option<ErrorCode> {
+    problem(address).filter(|code| *code != ErrorCode::AddressReserved || held != Some(address))
+}
+
 /// Addresses to offer when a valid one is taken, best first.
 pub fn suggestions(taken: &str, year: i32) -> Vec<String> {
     std::iter::once(year.to_string())
@@ -132,32 +195,40 @@ pub fn suggestions(taken: &str, year: i32) -> Vec<String> {
 mod tests {
     use super::*;
 
+    /// The website tests the same list against its own copy of the shape.
+    #[derive(serde::Deserialize)]
+    struct Examples {
+        valid: Vec<String>,
+        invalid: Vec<String>,
+    }
+
     #[test]
     fn an_address_is_a_dns_label() {
-        for address in ["abc", "raka-nadia", "a1-2b-3c", &"a".repeat(MAX)] {
-            assert_eq!(problem(address), None, "{address}");
+        let examples: Examples =
+            serde_json::from_str(include_str!("address_examples.json")).unwrap();
+        for address in &examples.valid {
+            assert!(is_valid(address), "{address}");
         }
-        for address in [
-            "",
-            "ab",
-            &"a".repeat(MAX + 1),
-            "-abc",
-            "abc-",
-            "a--bc",
-            "Raka",
-            "raka_nadia",
-            "raka nadia",
-            "raka.nadia",
-            "raka/nadia",
-            "andré",
-            "<script>",
-        ] {
+        for address in &examples.invalid {
             assert_eq!(
                 problem(address),
                 Some(ErrorCode::AddressFormat),
                 "{address}"
             );
         }
+    }
+
+    #[test]
+    fn a_reserved_name_is_refused_only_when_it_is_chosen() {
+        let reserved = Some(ErrorCode::AddressReserved);
+        assert_eq!(problem_for("docs", None), reserved);
+        assert_eq!(problem_for("docs", Some("raka-nadia")), reserved);
+        assert_eq!(problem_for("docs", Some("docs")), None);
+        // Keeping a name never excuses its shape.
+        assert_eq!(
+            problem_for("a--b", Some("a--b")),
+            Some(ErrorCode::AddressFormat)
+        );
     }
 
     #[test]

@@ -1,7 +1,7 @@
 {
   "title": "Price and time online",
-  "price": "Rp149,000",
-  "offer": " keeps the page online for 3 months from publication. After that it closes, and it is removed 30 days later.",
+  "price": "Rp{price}",
+  "offer": " keeps the page online for {months} months from publication. After that it closes, and it is removed {days} days later.",
   "notOpen": "Payment is not open yet.",
   "code": "Page code for the Suraluna owner:",
   "closing": {
