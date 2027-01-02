@@ -30,9 +30,10 @@ pub async fn body<T: DeserializeOwned>(
     }
 }
 
-pub fn check(content: &mut WeddingContent, address: &str) -> Vec<FieldError> {
+/// `held` is the address the saved invitation already has.
+pub fn check(content: &mut WeddingContent, address: &str, held: Option<&str>) -> Vec<FieldError> {
     let mut errors = content.check();
-    if let Some(code) = address::problem(address) {
+    if let Some(code) = address::problem_for(address, held) {
         errors.push(address_error(code));
     }
     errors

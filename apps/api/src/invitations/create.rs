@@ -33,7 +33,7 @@ pub async fn create(mut request: Request, env: &Env) -> Result<Response> {
     else {
         return api_error(400, ApiError::InvalidEditKey);
     };
-    let errors = check(&mut input.content, &input.address);
+    let errors = check(&mut input.content, &input.address, None);
     if !errors.is_empty() {
         return invalid(errors);
     }

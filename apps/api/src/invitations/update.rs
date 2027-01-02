@@ -34,7 +34,8 @@ pub async fn update(mut request: Request, env: &Env) -> Result<Response> {
         Ok(input) => input,
         Err(response) => return Ok(response),
     };
-    let mut errors = check(&mut input.content, &input.address);
+    let held = invitation.address.as_deref();
+    let mut errors = check(&mut input.content, &input.address, held);
     if input.revision != invitation.revision {
         return api_error(409, ApiError::Conflict);
     }
