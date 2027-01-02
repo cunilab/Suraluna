@@ -2,7 +2,6 @@ import {
   ADDRESS_MAX,
   ADDRESS_MIN,
   type ApiError,
-  type ErrorCode,
   type FieldError,
 } from "@suraluna/contract";
 import {

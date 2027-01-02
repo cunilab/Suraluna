@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { parseEnv } from "node:util";
+import { BASE_HOST } from "../packages/contract/index.ts";
 
 const varsFile = new URL("../apps/api/.dev.vars", import.meta.url);
 const origin = "http://127.0.0.1:8787";
@@ -56,7 +57,9 @@ try {
     const { end_date, address } = await pay(...args);
     console.log(end_date);
     // A removed invitation keeps its receipt but no longer has an address.
-    if (address) console.log(`${origin}/${address}`);
+    if (address) {
+      console.log(`${new URL(origin).protocol}//${address}.${BASE_HOST}`);
+    }
   } else {
     throw new Error("Usage: pnpm pay <code> <transaction-number>");
   }

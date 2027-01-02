@@ -1,6 +1,9 @@
 // The address guests open. The Worker checks it again and has the last word.
 
-import { ADDRESS_MAX, ADDRESS_MIN } from "@suraluna/contract";
+import { ADDRESS_MAX, ADDRESS_MIN, BASE_HOST } from "@suraluna/contract";
+
+/** The host name guests open. */
+export const guestHost = (address: string) => `${address}.${BASE_HOST}`;
 
 const shape = new RegExp(
   `^(?=.{${ADDRESS_MIN},${ADDRESS_MAX}}$)[a-z0-9]+(-[a-z0-9]+)*$`,

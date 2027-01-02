@@ -1,6 +1,7 @@
 import { KEEP_DAYS } from "@suraluna/contract";
 import { CopyLink } from "@/components/ui/copy-link";
 import { Notice } from "@/components/ui/notice";
+import { guestHost } from "@/invitations/address";
 import { codeOf, type PrivateLink } from "@/invitations/api";
 import type { PaymentParts } from "@/invitations/editor";
 import { useInvitationMessages } from "@/invitations/messages";
@@ -28,6 +29,8 @@ export function SavedPanel({
   const t = useInvitationMessages().saved;
   const { copy } = useSiteMessages();
   const origin = useOrigin();
+  // Guest addresses use the protocol of this website.
+  const protocol = origin.startsWith("https:") ? "https:" : "http:";
   return (
     <div className="space-y-4">
       <Notice tone="warning">
@@ -53,7 +56,7 @@ export function SavedPanel({
             </p>
             <CopyLink
               label={t.guestLabel}
-              link={`${origin}/${address}`}
+              link={`${protocol}//${guestHost(address)}`}
               button={t.copyGuest}
               texts={copy}
             />
@@ -65,10 +68,7 @@ export function SavedPanel({
               {fill(t.draft, { days: KEEP_DAYS })}
             </p>
             <p>
-              {t.laterAddress}{" "}
-              <strong>
-                {origin.replace(/^https?:\/\//, "")}/{address}
-              </strong>
+              {t.laterAddress} <strong>{guestHost(address)}</strong>
             </p>
           </>
         )}
