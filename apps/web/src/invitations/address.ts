@@ -1,6 +1,11 @@
 // The address guests open. The Worker checks it again and has the last word.
 
-import { ADDRESS_MAX, ADDRESS_MIN, BASE_HOST } from "@suraluna/contract";
+import {
+  ADDRESS_MAX,
+  ADDRESS_MIN,
+  BASE_HOST,
+  RESERVED_ADDRESSES,
+} from "@suraluna/contract";
 
 /** The host name guests open. */
 export const guestHost = (address: string) => `${address}.${BASE_HOST}`;
@@ -10,6 +15,11 @@ const shape = new RegExp(
 );
 
 export const isAddress = (address: string) => shape.test(address);
+
+/** A saved invitation keeps its address, also one that is reserved by now. */
+export const isReserved = (address: string, saved = "") =>
+  address !== saved &&
+  (RESERVED_ADDRESSES as readonly string[]).includes(address);
 
 const otherLetters: Record<string, string> = {
   æ: "ae",

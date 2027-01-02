@@ -1,7 +1,8 @@
 // What the form holds, and how it is read and saved.
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { slug } from "@/invitations/address";
+import { isReserved, slug } from "@/invitations/address";
+import { apiProblem } from "@/invitations/api-problem";
 import {
   codeOf,
   firstSave,
@@ -18,7 +19,7 @@ import {
   readDraft,
   type Draft,
 } from "@/invitations/draft";
-import { apiText, type Errors } from "@/invitations/errors";
+import type { Errors } from "@/invitations/errors";
 import { useInvitationMessages } from "@/invitations/messages";
 import { check } from "@/invitations/wedding/check";
 import {
@@ -198,7 +199,7 @@ export function useInvitation(mode: "new" | "edit") {
     setSaved("");
     setSuggestion("");
     setConflict(false);
-    const found = check(content, address);
+    const found = check(content, address, savedAddress);
     if (Object.keys(found).length > 0) return showErrors(found);
     setErrors({});
     setSaving(true);
@@ -259,7 +260,7 @@ export function useInvitation(mode: "new" | "edit") {
     } else if (answer.error === "conflict") {
       setConflict(true);
     } else {
-      setProblem(answer.error ? apiText[answer.error](t) : t.broken);
+      setProblem(apiProblem(answer.error, t));
     }
   }
 
@@ -278,7 +279,10 @@ export function useInvitation(mode: "new" | "edit") {
     savedAddress,
     revision,
     endDate,
-    errors,
+    // A reserved name is said at once, without waiting for a save.
+    errors: isReserved(address, savedAddress)
+      ? { ...errors, address: { code: "address_reserved" as const } }
+      : errors,
     problem,
     saved,
     suggestion,

@@ -3,7 +3,12 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
-import { slug } from "../../apps/web/src/invitations/address.ts";
+import {
+  isAddress,
+  isReserved,
+  slug,
+} from "../../apps/web/src/invitations/address.ts";
+import { apiProblem } from "../../apps/web/src/invitations/api-problem.ts";
 import { firstSave } from "../../apps/web/src/invitations/api.ts";
 import { check } from "../../apps/web/src/invitations/wedding/check.ts";
 import { emptyContent } from "../../apps/web/src/invitations/wedding/content.ts";
@@ -19,6 +24,16 @@ const version = (
 ).match(/^version = "([^"]+)"$/m)[1];
 const unknownCode = "ZZZZZZZZZZZZZZZZZZZZ";
 const notFound = { error: "not_found" };
+// The same list as the Rust test of the shape.
+const addressExamples = JSON.parse(
+  await readFile(
+    new URL(
+      "../../crates/core/src/invitations/address_examples.json",
+      import.meta.url,
+    ),
+    "utf8",
+  ),
+);
 const closedText = "Halaman ini sudah ditutup. Terima kasih sudah mampir.</h1>";
 
 test("the browser makes sensible addresses and the same checks", () => {
@@ -49,6 +64,29 @@ test("the browser makes sensible addresses and the same checks", () => {
     "groom.call",
     "groom.full",
   ]);
+});
+
+test("the browser knows which addresses the API refuses", () => {
+  for (const address of addressExamples.valid) {
+    assert.ok(isAddress(address), address);
+  }
+  for (const address of addressExamples.invalid) {
+    assert.ok(!isAddress(address), address);
+  }
+  const reserved = { address: { code: "address_reserved" } };
+  assert.deepEqual(check(wedding(), "docs"), reserved);
+  assert.deepEqual(check(wedding(), "docs", "raka-nadia"), reserved);
+  // A saved invitation keeps the name it has.
+  assert.deepEqual(check(wedding(), "docs", "docs"), {});
+  assert.ok(isReserved("docs") && !isReserved("docs", "docs"));
+});
+
+test("the form has a message for a code it does not know", () => {
+  const t = { broken: "general", checkMarked: "marked" };
+  assert.equal(apiProblem("invalid", t), "marked");
+  for (const code of ["added_later", "constructor", undefined]) {
+    assert.equal(apiProblem(code, t), "general", String(code));
+  }
 });
 
 test("a database from step 2 keeps its invitations and payments after the upgrade", async () => {
