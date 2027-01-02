@@ -46,7 +46,7 @@ test("typed text stays available after a failed load until it is restored", () =
 });
 
 test("website", async (t) => {
-  const app = await startApp(t, { migrate: false });
+  const app = await startApp(t, { migrate: false, guests: false });
   const { at } = app;
 
   await t.test("serves every page in Indonesian and in English", async () => {

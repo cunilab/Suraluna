@@ -205,7 +205,7 @@ test("the invitation app", async (t) => {
 
 test("the theme's files", async (t) => {
   const file = await startInvitationFiles(t);
-  const app = await startApp(t, { migrate: false });
+  const app = await startApp(t, { migrate: false, guests: false });
   const paths = (
     await readdir(guestFiles, { recursive: true, withFileTypes: true })
   )
