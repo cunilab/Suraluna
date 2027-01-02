@@ -53,8 +53,8 @@ static pages or apply new migrations. Browsers find `*.localhost` themselves; a
 tool that does not can send the name in the `Host` header.
 
 Run `pnpm check` for formatting, linting, types, structure, messages, the
-contract and Rust tests. Run `pnpm test:app` to build both Workers and test them
-together on an isolated local database.
+contract, what the browser checks by itself and Rust tests. Run `pnpm test:app`
+to build both Workers and test them together on an isolated local database.
 
 If your local database already applied an earlier version of migration
 `0003` on this branch, recreate that local database before running
