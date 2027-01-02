@@ -14,7 +14,7 @@
     "build:web": "pnpm --filter @suraluna/web build",
     "check": "pnpm format:check && node --test \"scripts/checks/*.test.mjs\" && pnpm --filter @suraluna/web lint && pnpm --filter @suraluna/web typecheck && cargo fmt --all -- --check && cargo clippy --locked --workspace --all-targets --target wasm32-unknown-unknown -- -D warnings && cargo test --locked --workspace",
     "format:check": "prettier --check .",
-    "test:app": "pnpm build:web && node scripts/build-worker.mjs && node --test --test-concurrency=4 \"scripts/app-test/*.test.mjs\""
+    "test:app": "pnpm build:web && node scripts/build-worker.mjs && node --test --test-concurrency=6 \"scripts/app-test/*.test.mjs\""
   },
   "devDependencies": {
     "prettier": "3.10.3",
